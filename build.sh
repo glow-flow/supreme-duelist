@@ -52,6 +52,7 @@ mkdir -p "$BACKUP_DIR"
 cp "$APK_OUT" "$BACKUP_DIR/SupremeDuelistLite-v1.0.0.apk"
 
 if [ "${1:-}" = "--install" ]; then
-  echo "Installing to Redmi Note 11 via ADB..."
-  adb -s 127.0.0.1:5555 install -r "$APK_OUT"
+  echo "Installing to Redmi Note 11 via ADB pm install..."
+  adb -s 127.0.0.1:5555 push "$APK_OUT" /data/local/tmp/sd_lite.apk
+  adb -s 127.0.0.1:5555 shell "pm install -r -t /data/local/tmp/sd_lite.apk && rm -f /data/local/tmp/sd_lite.apk"
 fi

@@ -318,23 +318,40 @@ public final class Fighter {
             }
         }
 
-        // 3. Stickman Limbs
+        // 3. Stickman Limbs (Iconic Supreme Duelist Thick Black Cartoon Outline + Bright Fill!)
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(7.5f * s);
-        p.setColor(drawColor);
-        // Spine
+        // Outer black cartoon outline
+        p.setStrokeWidth(14.5f * s);
+        p.setColor(0xFF0A0E17);
         c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_PELVIS], ny[N_PELVIS], p);
-        // Legs
         c.drawLine(nx[N_PELVIS], ny[N_PELVIS], nx[N_L_KNEE], ny[N_L_KNEE], p);
         c.drawLine(nx[N_L_KNEE], ny[N_L_KNEE], nx[N_L_FOOT], ny[N_L_FOOT], p);
         c.drawLine(nx[N_PELVIS], ny[N_PELVIS], nx[N_R_KNEE], ny[N_R_KNEE], p);
         c.drawLine(nx[N_R_KNEE], ny[N_R_KNEE], nx[N_R_FOOT], ny[N_R_FOOT], p);
-        // Arms
         c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_L_ELBOW], ny[N_L_ELBOW], p);
         c.drawLine(nx[N_L_ELBOW], ny[N_L_ELBOW], nx[N_L_HAND], ny[N_L_HAND], p);
         c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_R_ELBOW], ny[N_R_ELBOW], p);
         c.drawLine(nx[N_R_ELBOW], ny[N_R_ELBOW], nx[N_R_HAND], ny[N_R_HAND], p);
+
+        // Inner bright stickman fill
+        p.setStrokeWidth(8.5f * s);
+        p.setColor(drawColor);
+        c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_PELVIS], ny[N_PELVIS], p);
+        c.drawLine(nx[N_PELVIS], ny[N_PELVIS], nx[N_L_KNEE], ny[N_L_KNEE], p);
+        c.drawLine(nx[N_L_KNEE], ny[N_L_KNEE], nx[N_L_FOOT], ny[N_L_FOOT], p);
+        c.drawLine(nx[N_PELVIS], ny[N_PELVIS], nx[N_R_KNEE], ny[N_R_KNEE], p);
+        c.drawLine(nx[N_R_KNEE], ny[N_R_KNEE], nx[N_R_FOOT], ny[N_R_FOOT], p);
+        c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_L_ELBOW], ny[N_L_ELBOW], p);
+        c.drawLine(nx[N_L_ELBOW], ny[N_L_ELBOW], nx[N_L_HAND], ny[N_L_HAND], p);
+        c.drawLine(nx[N_NECK], ny[N_NECK], nx[N_R_ELBOW], ny[N_R_ELBOW], p);
+        c.drawLine(nx[N_R_ELBOW], ny[N_R_ELBOW], nx[N_R_HAND], ny[N_R_HAND], p);
+
+        // Head black cartoon outline halo
+        float headR = (bigHead ? 27f : 16.5f) * s;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF0A0E17);
+        c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR + 3.2f * s, p);
 
         // Boots Fight big glowing boots
         if (bootsFight) {
@@ -352,7 +369,6 @@ public final class Fighter {
         c.drawLine(nx[N_NECK], ny[N_NECK] + 6f * s, nx[N_PELVIS], ny[N_PELVIS] - 4f * s, p);
 
         // 4. Procedural Head (Mix & Match headId)
-        float headR = (bigHead ? 27f : 15f) * s;
         CharacterDef.drawHead(c, p, path, headId, nx[N_HEAD], ny[N_HEAD], headR,
             facing, Math.max(0f, hp / Math.max(1f, maxHp)), timeSec, drawColor);
 
