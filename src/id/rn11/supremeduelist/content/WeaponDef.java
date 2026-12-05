@@ -2,20 +2,26 @@ package id.rn11.supremeduelist.content;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 
 /**
- * 20 Unique Weapons (10 Classic/Melee + 10 Anime, Sci-Fi & Meme Chaos).
- * Every weapon features Supreme Duelist-style Multi-Color Ability Rotation
- * (RED = Burst/Damage, PURPLE = Dash/Teleport/Pull, GREEN = Shield/Control/Recovery, BLUE = Zone/Freeze).
+ * 20 Unique Weapons (10 Classic/Melee + 10 Anime, Sci-Fi & Meme Chaos)
+ * with thick #080E18 cartoon ink outlines, flat 2D cel-shading, and centered
+ * 45-degree card illustrations for the 3-column Weapon Picker Drawer.
  */
 public final class WeaponDef {
-    public static final int AB_RED = 0xFFFF3B5C;
+    public static final int AB_RED    = 0xFFFF3B5C;
     public static final int AB_PURPLE = 0xFFBB44FF;
-    public static final int AB_GREEN = 0xFF00E676;
-    public static final int AB_BLUE = 0xFF00D4FF;
+    public static final int AB_GREEN  = 0xFF00E676;
+    public static final int AB_BLUE   = 0xFF00D4FF;
 
     public static final int CAT_MELEE = 0;
     public static final int CAT_ANIME = 1;
+
+    private static final int INK = 0xFF080E18;
+    private static final Path S_PATH = new Path();
+    private static final RectF S_RECT = new RectF();
 
     public final int id;
     public final String name;
@@ -27,7 +33,7 @@ public final class WeaponDef {
     public final float cooldown;
     public final int primaryColor;
     public final int accentColor;
-    public final int[] abilityColors; // Multi-color rotation like classic Supreme!
+    public final int[] abilityColors;
 
     public WeaponDef(int id, String name, String tag, int category,
                      float damage, float reach, float knockback, float cooldown,
@@ -46,7 +52,6 @@ public final class WeaponDef {
     }
 
     public static final WeaponDef[] ALL = {
-        // === 10 CLASSIC & MELEE ===
         new WeaponDef(0, "Dual Katana", "Flash Cross-Slash", CAT_MELEE,
             18f, 92f, 520f, 3.6f, 0xFFE2E8F0, 0xFF00E5FF, new int[]{AB_RED, AB_PURPLE}),
         new WeaponDef(1, "Gravity Hammer", "Singularity Slam", CAT_MELEE,
@@ -67,8 +72,6 @@ public final class WeaponDef {
             20f, 112f, 560f, 4.5f, 0xFF7DD3FC, 0xFFE0F2FE, new int[]{AB_BLUE, AB_PURPLE}),
         new WeaponDef(9, "Lightning Whip", "Thunder Snap", CAT_MELEE,
             18f, 115f, 500f, 3.9f, 0xFFFDE047, 0xFF38BDF8, new int[]{AB_BLUE, AB_GREEN}),
-
-        // === 10 ANIME, SCI-FI & MEME CHAOS ===
         new WeaponDef(10, "Serious Gloves", "Wind Cannon", CAT_ANIME,
             30f, 70f, 980f, 4.6f, 0xFFEF4444, 0xFFFDE047, new int[]{AB_RED, AB_PURPLE}),
         new WeaponDef(11, "Kame Gauntlets", "Hyper Beam Clash", CAT_ANIME,
@@ -99,152 +102,262 @@ public final class WeaponDef {
     public static void drawWeapon(Canvas c, Paint p, WeaponDef w,
                                   float hx, float hy, float tx, float ty,
                                   float scale, boolean skillReady, int abColor) {
-        float dx = tx - hx;
-        float dy = ty - hy;
+        float dx = tx - hx, dy = ty - hy;
         float len = (float) Math.hypot(dx, dy);
-        if (len < 1f) { dx = 1f; dy = 0f; len = 1f; }
-        float nx = dx / len;
-        float ny = dy / len;
-        float px = -ny;
-        float py = nx;
+        if (len < 6f) len = 6f;
+        float deg = (float) Math.toDegrees(Math.atan2(dy, dx));
+        float s = Math.max(0.25f, scale);
+
+        c.save();
+        c.translate(hx, hy);
+        c.rotate(deg);
+        drawLocal(c, p, S_PATH, w, len, s, skillReady, abColor, false);
+        c.restore();
+    }
+
+    /** Crisp 45-degree tilted 2D cartoon weapon icon for the 3-column Weapon Picker Drawer. */
+    public static void drawWeaponCardIcon(Canvas c, Paint p, Path path, WeaponDef w,
+                                          float cx, float cy, float size) {
+        Path wp = (path != null) ? path : S_PATH;
+        float len = size * 0.92f;
+        float s = size / 78f;
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(-42f);
+        c.translate(-len * 0.48f, 0f);
+        drawLocal(c, p, wp, w, len, s, false, w.accentColor, true);
+        c.restore();
+    }
+
+    private static void drawLocal(Canvas c, Paint p, Path path, WeaponDef w,
+                                  float len, float s, boolean skillReady, int abColor, boolean isCard) {
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        float inkW = Math.max(2.0f, 2.8f * s);
 
         if (skillReady) {
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(11f * scale);
+            p.setStrokeWidth(12f * s);
             p.setColor((abColor & 0x00FFFFFF) | 0x55000000);
-            c.drawLine(hx, hy, tx, ty, p);
+            c.drawLine(len * 0.05f, 0f, len * 0.96f, 0f, p);
         }
 
-        p.setStrokeCap(Paint.Cap.ROUND);
         switch (w.id) {
             case 0: // Dual Katana
             case 13: { // Domain Katana
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(6.5f * scale);
-                c.drawLine(hx, hy, tx, ty, p);
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(3.5f * scale);
-                c.drawLine(hx + nx * 12f * scale, hy + ny * 12f * scale, tx, ty, p);
-                // Guard
-                p.setColor(0xFFFACC15);
-                p.setStrokeWidth(4f * scale);
-                float gx = hx + nx * 12f * scale, gy = hy + ny * 12f * scale;
-                c.drawLine(gx - px * 9f * scale, gy - py * 9f * scale,
-                           gx + px * 9f * scale, gy + py * 9f * scale, p);
+                float gx = len * 0.22f;
+                path.reset();
+                path.moveTo(gx, -4.2f * s);
+                path.quadTo(len * 0.68f, -4.8f * s, len, -5.8f * s);
+                path.lineTo(len * 0.92f, 3.2f * s);
+                path.quadTo(len * 0.62f, 3.6f * s, gx, 3.8f * s);
+                path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f * s); p.setColor(w.accentColor);
+                c.drawLine(gx + 3f * s, -1.8f * s, len * 0.92f, -3.2f * s, p);
+                fillInkRect(c, p, -4f * s, -3.2f * s, gx, 3.2f * s, 2f * s, w.id == 13 ? 0xFFFF2E63 : 0xFF334155, inkW);
+                fillInkRect(c, p, gx - 2.5f * s, -8.5f * s, gx + 2.8f * s, 8.5f * s, 2f * s, 0xFFFFCA28, inkW);
                 break;
             }
-            case 1: // Gravity Hammer
-            case 18: { // Nokia 3310 Hammer
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(0xFF94A3B8);
-                p.setStrokeWidth(5f * scale);
-                c.drawLine(hx, hy, tx - nx * 12f * scale, ty - ny * 12f * scale, p);
-                // Heavy head
-                float bx = tx - nx * 10f * scale, by = ty - ny * 10f * scale;
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(22f * scale);
-                c.drawLine(bx - px * 16f * scale, by - py * 16f * scale,
-                           bx + px * 16f * scale, by + py * 16f * scale, p);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(8f * scale);
-                c.drawLine(bx - px * 10f * scale, by - py * 10f * scale,
-                           bx + px * 10f * scale, by + py * 10f * scale, p);
+            case 1: { // Gravity Hammer
+                fillInkRect(c, p, -4f * s, -3.5f * s, len * 0.72f, 3.5f * s, 2f * s, 0xFF475569, inkW);
+                fillInkRect(c, p, len * 0.62f, -18f * s, len * 0.98f, 18f * s, 4f * s, w.primaryColor, inkW);
+                fillInkCircle(c, p, len * 0.80f, 0f, 7.5f * s, w.accentColor, inkW * 0.85f);
                 break;
             }
             case 2: { // Chain Scythe
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(0xFF64748B);
-                p.setStrokeWidth(4.5f * scale);
-                c.drawLine(hx, hy, tx, ty, p);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(7f * scale);
-                c.drawLine(tx, ty, tx + px * 30f * scale - nx * 18f * scale,
-                           ty + py * 30f * scale - ny * 18f * scale, p);
+                fillInkRect(c, p, -4f * s, -3f * s, len * 0.84f, 3f * s, 2f * s, 0xFF334155, inkW);
+                path.reset();
+                path.moveTo(len * 0.76f, -5f * s);
+                path.quadTo(len * 1.02f, -3f * s, len * 0.98f, 10f * s);
+                path.quadTo(len * 0.88f, 24f * s, len * 0.56f, 26f * s);
+                path.quadTo(len * 0.78f, 14f * s, len * 0.78f, 3f * s);
+                path.close();
+                fillInkPath(c, p, path, w.accentColor, inkW);
+                fillInkCircle(c, p, len * 0.80f, 0f, 4.5f * s, w.primaryColor, inkW * 0.8f);
                 break;
             }
-            case 4: { // Power Pole (Nyoibo)
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(7.5f * scale);
-                c.drawLine(hx - nx * 24f * scale, hy - ny * 24f * scale, tx, ty, p);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(8f * scale);
-                c.drawPoint(tx, ty, p);
-                c.drawPoint(hx - nx * 24f * scale, hy - ny * 24f * scale, p);
+            case 3: { // Portal Blade
+                float gx = len * 0.22f;
+                path.reset();
+                path.moveTo(gx, -5f * s); path.lineTo(len * 0.86f, -4.5f * s); path.lineTo(len, 0f);
+                path.lineTo(len * 0.86f, 4.5f * s); path.lineTo(gx, 5f * s); path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3f * s); p.setColor(w.accentColor);
+                S_RECT.set(len * 0.52f, -12f * s, len * 0.64f, 12f * s);
+                c.drawOval(S_RECT, p);
+                fillInkRect(c, p, -4f * s, -3f * s, gx, 3f * s, 2f * s, 0xFF334155, inkW);
+                fillInkRect(c, p, gx - 2f * s, -9f * s, gx + 3f * s, 9f * s, 2f * s, 0xFFE2E8F0, inkW);
+                break;
+            }
+            case 4: { // Power Pole
+                float x0 = isCard ? 0f : -len * 0.22f;
+                fillInkRect(c, p, x0, -4.5f * s, len, 4.5f * s, 3f * s, w.primaryColor, inkW);
+                fillInkRect(c, p, x0, -5.2f * s, x0 + 8f * s, 5.2f * s, 2f * s, w.accentColor, inkW);
+                fillInkRect(c, p, len - 8f * s, -5.2f * s, len, 5.2f * s, 2f * s, w.accentColor, inkW);
                 break;
             }
             case 5: { // Twin Lightsaber
-                float mx = hx + nx * 18f * scale, my = hy + ny * 18f * scale;
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(7f * scale);
-                c.drawLine(mx, my, tx, ty, p);
-                p.setColor(w.accentColor);
-                c.drawLine(hx, hy, hx - nx * 42f * scale, hy - ny * 42f * scale, p);
-                p.setColor(0xFFFFFFFF);
-                p.setStrokeWidth(2.5f * scale);
-                c.drawLine(mx, my, tx, ty, p);
-                p.setColor(0xFF64748B);
-                p.setStrokeWidth(7f * scale);
-                c.drawLine(hx, hy, mx, my, p);
+                float hc = isCard ? len * 0.50f : len * 0.34f;
+                float hh = len * 0.14f;
+                float rear = isCard ? 0f : -len * 0.26f;
+                fillInkRect(c, p, rear, -4f * s, hc - hh, 4f * s, 3f * s, w.accentColor, inkW);
+                fillInkRect(c, p, hc + hh, -4f * s, len, 4f * s, 3f * s, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f * s); p.setColor(0xFFFFFFFF);
+                c.drawLine(hc + hh + 3f * s, 0f, len - 3f * s, 0f, p);
+                c.drawLine(rear + 3f * s, 0f, hc - hh - 3f * s, 0f, p);
+                fillInkRect(c, p, hc - hh, -4.8f * s, hc + hh, 4.8f * s, 2f * s, 0xFF475569, inkW);
+                break;
+            }
+            case 6: { // Boomerang Axe
+                fillInkRect(c, p, -4f * s, -3.2f * s, len * 0.85f, 3.2f * s, 2f * s, w.accentColor, inkW);
+                path.reset();
+                path.moveTo(len * 0.58f, -4f * s);
+                path.quadTo(len * 0.78f, -20f * s, len * 0.96f, -15f * s);
+                path.quadTo(len * 0.92f, 0f, len * 0.96f, 15f * s);
+                path.quadTo(len * 0.78f, 20f * s, len * 0.58f, 4f * s);
+                path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
                 break;
             }
             case 7: { // Yo-Yo Sawblade
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(0xFF94A3B8);
-                p.setStrokeWidth(2.5f * scale);
-                c.drawLine(hx, hy, tx, ty, p);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(w.primaryColor);
-                c.drawCircle(tx, ty, 15f * scale, p);
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(3.5f * scale);
-                c.drawCircle(tx, ty, 15f * scale, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.2f * s); p.setColor(0xFF94A3B8);
+                c.drawLine(0f, 0f, len * 0.78f, 0f, p);
+                float cx = len * 0.78f, r = 15f * s;
+                path.reset();
+                for (int i = 0; i < 16; i++) {
+                    float a = (float) (i * Math.PI / 8.0);
+                    float rr = (i % 2 == 0) ? r : r * 0.68f;
+                    float px = cx + (float) Math.cos(a) * rr, py = (float) Math.sin(a) * rr;
+                    if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+                }
+                path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
+                fillInkCircle(c, p, cx, 0f, 6f * s, w.accentColor, inkW * 0.8f);
                 break;
             }
-            case 10: // Serious Punch Gloves
+            case 8: { // Ice Lance
+                fillInkRect(c, p, -4f * s, -3f * s, len * 0.45f, 3f * s, 2f * s, 0xFF0284C7, inkW);
+                path.reset();
+                path.moveTo(len * 0.40f, -9f * s);
+                path.lineTo(len, 0f);
+                path.lineTo(len * 0.40f, 9f * s);
+                path.lineTo(len * 0.48f, 0f);
+                path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f * s); p.setColor(0xFFFFFFFF);
+                c.drawLine(len * 0.48f, 0f, len * 0.92f, 0f, p);
+                break;
+            }
+            case 9: { // Lightning Whip
+                fillInkRect(c, p, -4f * s, -3.5f * s, len * 0.22f, 3.5f * s, 2f * s, 0xFF334155, inkW);
+                path.reset();
+                path.moveTo(len * 0.20f, 0f);
+                path.lineTo(len * 0.38f, -10f * s);
+                path.lineTo(len * 0.56f, 9f * s);
+                path.lineTo(len * 0.76f, -9f * s);
+                path.lineTo(len, 2f * s);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(inkW * 2.3f); p.setColor(INK); c.drawPath(path, p);
+                p.setStrokeWidth(inkW * 1.25f); p.setColor(w.primaryColor); c.drawPath(path, p);
+                break;
+            }
+            case 10: // Serious Gloves
             case 11: { // Kame Gauntlets
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(w.primaryColor);
-                c.drawCircle(hx + nx * 14f * scale, hy + ny * 14f * scale, 14f * scale, p);
-                p.setColor(w.accentColor);
-                c.drawCircle(tx - nx * 6f * scale, ty - ny * 6f * scale, 10f * scale, p);
+                float gx = len * 0.55f;
+                fillInkRect(c, p, len * 0.12f, -11f * s, gx, 11f * s, 5f * s, w.accentColor, inkW);
+                fillInkCircle(c, p, gx + 10f * s, 0f, 15f * s, w.primaryColor, inkW);
+                fillInkCircle(c, p, gx + 6f * s, -12f * s, 6.5f * s, w.primaryColor, inkW * 0.85f);
                 break;
             }
             case 12: { // Hollow Void Orb
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF38BDF8);
-                c.drawCircle(tx + px * 11f * scale, ty + py * 11f * scale, 9f * scale, p);
-                p.setColor(0xFFFF3B5C);
-                c.drawCircle(tx - px * 11f * scale, ty - py * 11f * scale, 9f * scale, p);
-                p.setColor(w.primaryColor);
-                c.drawCircle(tx, ty, 12f * scale, p);
+                float cx = len * 0.56f;
+                fillInkCircle(c, p, cx - 10f * s, -9f * s, 9f * s, 0xFF38BDF8, inkW * 0.85f);
+                fillInkCircle(c, p, cx + 10f * s, 9f * s, 9f * s, 0xFFFF3B5C, inkW * 0.85f);
+                fillInkCircle(c, p, cx, 0f, 13f * s, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+                c.drawCircle(cx - 3f * s, -3f * s, 4f * s, p);
                 break;
             }
-            case 17: { // Uno Reverse Shield
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(14f * scale);
-                c.drawLine(tx - px * 18f * scale, ty - py * 18f * scale,
-                           tx + px * 18f * scale, ty + py * 18f * scale, p);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(4f * scale);
-                c.drawLine(tx - px * 12f * scale, ty - py * 12f * scale,
-                           tx + px * 12f * scale, ty + py * 12f * scale, p);
+            case 14: { // Black Hole Gun
+                fillInkRect(c, p, len * 0.08f, -7f * s, len * 0.88f, 7f * s, 4f * s, w.primaryColor, inkW);
+                fillInkRect(c, p, len * 0.14f, 5f * s, len * 0.32f, 16f * s, 3f * s, 0xFF1E293B, inkW);
+                fillInkCircle(c, p, len * 0.90f, 0f, 9f * s, w.accentColor, inkW);
+                p.setStyle(Paint.Style.FILL); p.setColor(INK);
+                c.drawCircle(len * 0.90f, 0f, 4.5f * s, p);
                 break;
             }
-            default: { // Generic stylized blade/gun/lance/whip
+            case 15: { // Chrono Watch
+                float cx = len * 0.52f;
+                fillInkRect(c, p, cx - 22f * s, -6f * s, cx + 22f * s, 6f * s, 3f * s, 0xFF334155, inkW);
+                fillInkCircle(c, p, cx, 0f, 15f * s, w.primaryColor, inkW);
+                fillInkCircle(c, p, cx, 0f, 11f * s, 0xFFE0F2FE, inkW * 0.7f);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.4f * s); p.setColor(INK);
+                c.drawLine(cx, 0f, cx, -7f * s, p);
+                c.drawLine(cx, 0f, cx + 6f * s, 2f * s, p);
+                break;
+            }
+            case 16: { // Magnet Claws
+                float cx = len * 0.58f;
                 p.setStyle(Paint.Style.STROKE);
-                p.setColor(w.primaryColor);
-                p.setStrokeWidth(7f * scale);
-                c.drawLine(hx, hy, tx, ty, p);
-                p.setColor(w.accentColor);
-                p.setStrokeWidth(3.5f * scale);
-                c.drawLine(hx + nx * len * 0.35f, hy + ny * len * 0.35f, tx, ty, p);
+                S_RECT.set(cx - 16f * s, -15f * s, cx + 16f * s, 15f * s);
+                p.setStrokeWidth(11f * s); p.setColor(INK); c.drawArc(S_RECT, 90f, 180f, false, p);
+                p.setStrokeWidth(6.5f * s); p.setColor(w.primaryColor); c.drawArc(S_RECT, 90f, 90f, false, p);
+                p.setColor(w.accentColor); c.drawArc(S_RECT, 180f, 90f, false, p);
+                fillInkRect(c, p, cx, -18f * s, cx + 12f * s, -11f * s, 2f * s, 0xFFE2E8F0, inkW * 0.8f);
+                fillInkRect(c, p, cx, 11f * s, cx + 12f * s, 18f * s, 2f * s, 0xFFE2E8F0, inkW * 0.8f);
+                break;
+            }
+            case 17: { // Uno Reverse Card
+                float cx = len * 0.54f;
+                fillInkRect(c, p, cx - 13f * s, -19f * s, cx + 13f * s, 19f * s, 4f * s, w.primaryColor, inkW);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+                S_RECT.set(cx - 9f * s, -13f * s, cx + 9f * s, 13f * s);
+                c.drawOval(S_RECT, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.2f * s); p.setColor(w.accentColor);
+                c.drawLine(cx - 5f * s, -5f * s, cx + 5f * s, 5f * s, p);
+                c.drawLine(cx + 5f * s, -5f * s, cx - 5f * s, 5f * s, p);
+                break;
+            }
+            case 18: { // Nokia 3310 Brick
+                float cx = len * 0.56f;
+                fillInkRect(c, p, cx - 12f * s, -20f * s, cx + 12f * s, 20f * s, 6f * s, w.primaryColor, inkW);
+                fillInkRect(c, p, cx - 8f * s, -14f * s, cx + 8f * s, -2f * s, 2f * s, w.accentColor, inkW * 0.7f);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFCBD5E1);
+                for (int r = 0; r < 3; r++) {
+                    for (int col = -1; col <= 1; col++) {
+                        c.drawCircle(cx + col * 5f * s, (4f + r * 5f) * s, 1.8f * s, p);
+                    }
+                }
+                break;
+            }
+            default: { // 19: Banana Cannon
+                path.reset();
+                path.moveTo(len * 0.12f, -10f * s);
+                path.quadTo(len * 0.54f, 6f * s, len * 0.96f, -8f * s);
+                path.lineTo(len * 0.92f, 6f * s);
+                path.quadTo(len * 0.50f, 18f * s, len * 0.08f, 4f * s);
+                path.close();
+                fillInkPath(c, p, path, w.primaryColor, inkW);
+                fillInkCircle(c, p, len * 0.94f, -1f * s, 5.5f * s, w.accentColor, inkW * 0.8f);
                 break;
             }
         }
+    }
+
+    private static void fillInkPath(Canvas c, Paint p, Path path, int col, float inkW) {
+        p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(inkW); p.setColor(INK); c.drawPath(path, p);
+    }
+
+    private static void fillInkRect(Canvas c, Paint p, float l, float t, float r, float b, float rad, int col, float inkW) {
+        S_RECT.set(l, t, r, b);
+        p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawRoundRect(S_RECT, rad, rad, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(inkW); p.setColor(INK); c.drawRoundRect(S_RECT, rad, rad, p);
+    }
+
+    private static void fillInkCircle(Canvas c, Paint p, float cx, float cy, float r, int col, float inkW) {
+        p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawCircle(cx, cy, r, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(inkW); p.setColor(INK); c.drawCircle(cx, cy, r, p);
     }
 }

@@ -5,10 +5,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 
 /**
- * 16 Iconic Procedural Characters (0 KB PNGs) with 3-Part Mix & Match (Head, Body, Cape)
- * and optional balanced passives (toggled via Settings.charPassives).
+ * 16 Iconic Procedural Characters with bold #080E18 cartoon ink outlines,
+ * flat cel-shaded headgear/hair/masks, and drawHeroCardPortrait for the Hero Picker Drawer.
  */
 public final class CharacterDef {
+    private static final int INK = 0xFF080E18;
+
     public final int id;
     public final String name;
     public final String passiveDesc;
@@ -52,193 +54,276 @@ public final class CharacterDef {
         return ALL[id];
     }
 
-    /**
-     * Draws procedural Head + Hair/Mask/Helmet/Eyes for a given headId (supports Mix & Match).
-     */
+    /** Crisp 2D cartoon bust portrait for the 3-column Hero Picker Drawer. */
+    public static void drawHeroCardPortrait(Canvas c, Paint p, Path path, int charId,
+                                            float cx, float cy, float size, float timeSec) {
+        CharacterDef def = get(charId);
+        float headR = size * 0.28f;
+        float hy = cy - size * 0.06f;
+        float sw = Math.max(2.2f, headR * 0.16f);
+
+        // Cape hint
+        if (def.hasCape) {
+            path.reset();
+            path.moveTo(cx - headR * 0.8f, hy + headR * 0.8f);
+            path.lineTo(cx - headR * 1.45f, cy + size * 0.44f);
+            path.lineTo(cx + headR * 1.45f, cy + size * 0.44f);
+            path.lineTo(cx + headR * 0.8f, hy + headR * 0.8f);
+            path.close();
+            fillInkPath(c, p, path, def.capeColor, sw);
+        }
+
+        // Stickman shoulders
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(headR * 0.82f + sw * 2f);
+        p.setColor(INK);
+        c.drawLine(cx, hy + headR * 0.85f, cx, cy + size * 0.42f, p);
+        c.drawLine(cx - headR * 0.95f, cy + size * 0.42f, cx, hy + headR * 1.05f, p);
+        c.drawLine(cx + headR * 0.95f, cy + size * 0.42f, cx, hy + headR * 1.05f, p);
+
+        p.setStrokeWidth(headR * 0.82f);
+        p.setColor(def.defaultColor);
+        c.drawLine(cx, hy + headR * 0.85f, cx, cy + size * 0.42f, p);
+        c.drawLine(cx - headR * 0.95f, cy + size * 0.42f, cx, hy + headR * 1.05f, p);
+        c.drawLine(cx + headR * 0.95f, cy + size * 0.42f, cx, hy + headR * 1.05f, p);
+
+        drawHead(c, p, path, charId, cx, hy, headR, 1f, 0.5f, timeSec, def.defaultColor);
+    }
+
+    /** Draws bold black-outlined cel-shaded head/hair/helmet/mask for all 16 heroes. */
     public static void drawHead(Canvas c, Paint p, Path path, int headId,
                                 float hx, float hy, float r, float facing,
                                 float hpRatio, float timeSec, int baseColor) {
+        float dir = (facing < 0f) ? -1f : 1f;
+        float sw = Math.max(2.0f, r * 0.16f);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeCap(Paint.Cap.ROUND);
+
         int skinFill = baseColor;
-        if (headId == 1) skinFill = 0xFFFFE0B2; // Saitama bald
-        else if (headId == 10) skinFill = 0xFFF1F5F9; // Skeleton
-        else if (headId == 12) skinFill = 0xFFF8FAFC; // Void mask
+        if (headId == 1) skinFill = 0xFFFFDFC0;      // Saitama
+        else if (headId == 10) skinFill = 0xFFF1F5F9; // Skeleton King
+        else if (headId == 12) skinFill = 0xFFF8FAFC; // Void Knight
+        else if (headId == 13) skinFill = 0xFFD49B38; // Spartan bronze helmet!
+
+        c.save();
+        c.translate(hx, hy);
+        c.scale(dir, 1f);
 
         // Glitch OG RGB ghost offset
         if (headId == 15) {
-            float off = (float) Math.sin(timeSec * 30f) * 3.5f;
+            float off = (float) Math.sin(timeSec * 30f) * r * 0.14f;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0x88FF2E93);
-            c.drawCircle(hx - off, hy, r, p);
-            p.setColor(0x8800E5FF);
-            c.drawCircle(hx + off, hy, r, p);
+            p.setColor(0x99FF2E93); c.drawCircle(-off, 0f, r, p);
+            p.setColor(0x9900E5FF); c.drawCircle(off, 0f, r, p);
         }
 
-        // Base head circle
+        // Base outlined head sphere
         p.setStyle(Paint.Style.FILL);
         p.setColor(skinFill);
-        c.drawCircle(hx, hy, r, p);
+        c.drawCircle(0f, 0f, r, p);
+        // Subtle top-right cel highlight
+        p.setColor(0x28FFFFFF);
+        c.drawCircle(r * 0.22f, -r * 0.26f, r * 0.42f, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(sw);
+        p.setColor(INK);
+        c.drawCircle(0f, 0f, r, p);
 
-        // Character-specific head silhouette
         switch (headId) {
-            case 0: { // Goku: Auto-transform Base (>65%) -> SSJ Gold (30-65%) -> UI Silver (<30%)
+            case 0: { // Goku (Auto Base -> SSJ Gold -> UI Silver)
                 int hairCol = (hpRatio < 0.30f) ? 0xFFE2E8F0 : (hpRatio < 0.65f ? 0xFFFACC15 : 0xFF0F172A);
                 if (hpRatio < 0.65f) {
-                    // Super Saiyan / UI Aura glow
-                    p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(3f);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw * 0.8f);
                     p.setColor((hairCol & 0x00FFFFFF) | 0x88000000);
-                    c.drawCircle(hx, hy, r * (1.35f + 0.1f * (float) Math.sin(timeSec * 16f)), p);
+                    c.drawCircle(0f, 0f, r * (1.35f + 0.08f * (float) Math.sin(timeSec * 14f)), p);
                 }
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(hairCol);
                 path.reset();
-                path.moveTo(hx - r * 0.9f, hy - r * 0.2f);
-                path.lineTo(hx - r * 1.45f, hy - r * 0.9f);
-                path.lineTo(hx - r * 0.55f, hy - r * 0.85f);
-                path.lineTo(hx - r * 0.2f, hy - r * 1.85f);
-                path.lineTo(hx + r * 0.3f, hy - r * 0.95f);
-                path.lineTo(hx + r * 1.35f, hy - r * 1.25f);
-                path.lineTo(hx + r * 0.9f, hy - r * 0.2f);
+                path.moveTo(-r * 0.92f, -r * 0.15f);
+                path.lineTo(-r * 1.45f, -r * 0.85f);
+                path.lineTo(-r * 0.58f, -r * 0.82f);
+                path.lineTo(-r * 0.18f, -r * 1.82f);
+                path.lineTo(r * 0.32f, -r * 0.95f);
+                path.lineTo(r * 1.32f, -r * 1.25f);
+                path.lineTo(r * 0.90f, -r * 0.18f);
                 path.close();
-                c.drawPath(path, p);
+                fillInkPath(c, p, path, hairCol, sw);
                 break;
             }
-            case 1: { // Saitama shiny bald specular + blank eyes
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(2.6f);
-                p.setColor(0xFFFFFFFF);
-                c.drawArc(hx - r * 0.65f, hy - r * 0.7f, hx + r * 0.65f, hy + r * 0.4f, -135f, 55f, false, p);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF0F172A);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.05f, r * 0.14f, p);
+            case 1: { // Saitama glossy dome + deadpan eye
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+                c.drawOval(r * 0.08f, -r * 0.72f, r * 0.56f, -r * 0.40f, p);
+                p.setColor(INK);
+                c.drawCircle(r * 0.38f, -r * 0.04f, r * 0.14f, p);
                 break;
             }
-            case 2: { // Gojo white spikes + blindfold + glowing cyan eye
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFF8FAFC);
-                path.reset();
-                path.moveTo(hx - r, hy - r * 0.2f);
-                path.lineTo(hx - r * 1.1f, hy - r * 1.35f);
-                path.lineTo(hx - r * 0.3f, hy - r * 1.0f);
-                path.lineTo(hx + r * 0.1f, hy - r * 1.65f);
-                path.lineTo(hx + r * 0.55f, hy - r * 1.0f);
-                path.lineTo(hx + r * 1.2f, hy - r * 1.2f);
-                path.lineTo(hx + r, hy - r * 0.2f);
-                path.close();
-                c.drawPath(path, p);
-                // Blindfold
-                p.setColor(0xFF0F172A);
-                c.drawRect(hx - r * 1.02f, hy - r * 0.35f, hx + r * 1.02f, hy + r * 0.15f, p);
-                // Neon Six Eyes glint
+            case 2: { // Gojo white spikes + blindfold + glowing cyan Six Eyes
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF0F172A);
+                c.drawRect(-r * 1.02f, -r * 0.36f, r * 1.02f, r * 0.18f, p);
                 p.setColor(0xFF00E5FF);
-                c.drawCircle(hx + facing * r * 0.38f, hy - r * 0.1f, r * 0.22f, p);
+                c.drawCircle(r * 0.40f, -r * 0.08f, r * 0.22f, p);
+                path.reset();
+                path.moveTo(-r, -r * 0.22f);
+                path.lineTo(-r * 1.15f, -r * 1.32f);
+                path.lineTo(-r * 0.32f, -r * 0.98f);
+                path.lineTo(r * 0.12f, -r * 1.64f);
+                path.lineTo(r * 0.58f, -r * 0.98f);
+                path.lineTo(r * 1.20f, -r * 1.18f);
+                path.lineTo(r, -r * 0.22f);
+                path.close();
+                fillInkPath(c, p, path, 0xFFF8FAFC, sw);
                 break;
             }
             case 3: { // Luffy Gear 5 cloud hair
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFFFFFF);
-                c.drawCircle(hx - r * 0.6f, hy - r * 0.85f, r * 0.5f, p);
-                c.drawCircle(hx, hy - r * 1.05f, r * 0.58f, p);
-                c.drawCircle(hx + r * 0.65f, hy - r * 0.8f, r * 0.48f, p);
-                p.setColor(0xFFEF4444);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.05f, r * 0.18f, p);
+                fillInkCircle(c, p, -r * 0.62f, -r * 0.82f, r * 0.48f, 0xFFFFFFFF, sw);
+                fillInkCircle(c, p, r * 0.62f, -r * 0.78f, r * 0.46f, 0xFFFFFFFF, sw);
+                fillInkCircle(c, p, 0f, -r * 1.04f, r * 0.56f, 0xFFFFFFFF, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFEF4444);
+                c.drawCircle(r * 0.38f, -r * 0.04f, r * 0.18f, p);
                 break;
             }
-            case 4: { // Naruto Kyuubi fox ears + glowing eyes
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFFB703);
+            case 4: { // Naruto Kyuubi fox ears + red eyes
                 path.reset();
-                path.moveTo(hx - r * 0.85f, hy - r * 0.5f);
-                path.lineTo(hx - r * 1.0f, hy - r * 1.6f);
-                path.lineTo(hx - r * 0.15f, hy - r * 0.85f);
-                path.moveTo(hx + r * 0.15f, hy - r * 0.85f);
-                path.lineTo(hx + r * 1.0f, hy - r * 1.6f);
-                path.lineTo(hx + r * 0.85f, hy - r * 0.5f);
-                c.drawPath(path, p);
-                p.setColor(0xFFDC2626);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.05f, r * 0.18f, p);
+                path.moveTo(-r * 0.85f, -r * 0.48f); path.lineTo(-r * 1.02f, -r * 1.62f); path.lineTo(-r * 0.15f, -r * 0.85f); path.close();
+                fillInkPath(c, p, path, 0xFFFFB703, sw);
+                path.reset();
+                path.moveTo(r * 0.15f, -r * 0.85f); path.lineTo(r * 1.02f, -r * 1.62f); path.lineTo(r * 0.85f, -r * 0.48f); path.close();
+                fillInkPath(c, p, path, 0xFFFFB703, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFDC2626);
+                c.drawCircle(r * 0.36f, -r * 0.04f, r * 0.18f, p);
                 break;
             }
             case 5: { // Sukuna pink hair + 4 red eyes
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFF472B6);
-                c.drawArc(hx - r * 1.15f, hy - r * 1.35f, hx + r * 1.15f, hy + r * 0.2f, 180f, 180f, true, p);
-                p.setColor(0xFFEF4444);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.12f, r * 0.15f, p);
-                c.drawCircle(hx + facing * r * 0.35f, hy + r * 0.25f, r * 0.12f, p);
-                break;
-            }
-            case 7: { // JoJo visor cap
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF1E1B4B);
-                c.drawRect(hx - r * 1.0f, hy - r * 1.15f, hx + r * 1.0f, hy - r * 0.35f, p);
-                c.drawRect(hx, hy - r * 0.55f, hx + facing * r * 1.55f, hy - r * 0.25f, p);
-                p.setColor(0xFFFACC15);
-                c.drawCircle(hx + facing * r * 0.4f, hy - r * 0.72f, r * 0.18f, p);
-                break;
-            }
-            case 8: { // Shadow Ninja red headband
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFEF4444);
-                c.drawRect(hx - r * 1.02f, hy - r * 0.55f, hx + r * 1.02f, hy - r * 0.15f, p);
-                p.setColor(0xFFFFFFFF);
-                c.drawCircle(hx + facing * r * 0.4f, hy - r * 0.02f, r * 0.16f, p);
-                break;
-            }
-            case 9: { // Cyber Mecha cyan visor
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF00E5FF);
-                c.drawRect(hx - r * 0.3f, hy - r * 0.3f, hx + facing * r * 1.1f, hy + r * 0.15f, p);
-                break;
-            }
-            case 10: { // Skeleton King crown
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFACC15);
                 path.reset();
-                path.moveTo(hx - r * 0.8f, hy - r * 0.75f);
-                path.lineTo(hx - r * 0.8f, hy - r * 1.55f);
-                path.lineTo(hx - r * 0.3f, hy - r * 1.1f);
-                path.lineTo(hx, hy - r * 1.65f);
-                path.lineTo(hx + r * 0.3f, hy - r * 1.1f);
-                path.lineTo(hx + r * 0.8f, hy - r * 1.55f);
-                path.lineTo(hx + r * 0.8f, hy - r * 0.75f);
+                path.moveTo(-r * 1.05f, -r * 0.10f);
+                path.quadTo(0f, -r * 1.65f, r * 1.05f, -r * 0.10f);
                 path.close();
-                c.drawPath(path, p);
-                p.setColor(0xFF0F172A);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.05f, r * 0.24f, p);
+                fillInkPath(c, p, path, 0xFFF472B6, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFEF4444);
+                c.drawCircle(r * 0.36f, -r * 0.14f, r * 0.15f, p);
+                c.drawCircle(r * 0.36f, r * 0.24f, r * 0.12f, p);
                 break;
             }
-            case 11: { // Astronaut gold visor
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFF59E0B);
-                c.drawOval(hx - r * 0.2f + facing * r * 0.25f, hy - r * 0.55f,
-                           hx + r * 0.85f + facing * r * 0.15f, hy + r * 0.45f, p);
+            case 6: { // Vergil slicked-back silver hair
+                path.reset();
+                path.moveTo(-r * 0.95f, -r * 0.10f);
+                path.lineTo(-r * 1.38f, -r * 0.95f);
+                path.lineTo(-r * 0.55f, -r * 1.15f);
+                path.lineTo(r * 0.05f, -r * 1.35f);
+                path.lineTo(r * 0.85f, -r * 0.95f);
+                path.lineTo(r * 0.95f, -r * 0.25f);
+                path.close();
+                fillInkPath(c, p, path, 0xFFE2E8F0, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF38BDF8);
+                c.drawCircle(r * 0.42f, -r * 0.04f, r * 0.16f, p);
                 break;
             }
-            case 12: { // Void Knight horns
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(4f);
-                p.setColor(0xFFFFFFFF);
-                c.drawLine(hx - r * 0.5f, hy - r * 0.7f, hx - r * 0.8f, hy - r * 1.7f, p);
-                c.drawLine(hx + r * 0.5f, hy - r * 0.7f, hx + r * 0.8f, hy - r * 1.7f, p);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF0F172A);
-                c.drawCircle(hx + facing * r * 0.35f, hy, r * 0.24f, p);
+            case 7: { // JoJo visor cap + gold emblem
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF1E1B4B);
+                c.drawRect(-r * 1.02f, -r * 1.15f, r * 1.02f, -r * 0.35f, p);
+                c.drawRect(0f, -r * 0.55f, r * 1.55f, -r * 0.24f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK);
+                c.drawRect(-r * 1.02f, -r * 1.15f, r * 1.02f, -r * 0.35f, p);
+                fillInkCircle(c, p, r * 0.42f, -r * 0.72f, r * 0.18f, 0xFFFACC15, sw * 0.7f);
                 break;
             }
-            case 13: { // Spartan red eye stripe
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(3.5f);
-                p.setColor(0xFFEF4444);
-                c.drawLine(hx + facing * r * 0.2f, hy - r * 0.85f, hx + facing * r * 0.45f, hy + r * 0.7f, p);
+            case 8: { // Shadow Ninja red headband + trailing tail
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFEF4444);
+                c.drawRect(-r * 1.02f, -r * 0.55f, r * 1.02f, -r * 0.14f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK);
+                c.drawRect(-r * 1.02f, -r * 0.55f, r * 1.02f, -r * 0.14f, p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+                c.drawCircle(r * 0.40f, 0f, r * 0.16f, p);
                 break;
             }
-            default: { // Clean expressive eye glint
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFFFFFF);
-                c.drawCircle(hx + facing * r * 0.35f, hy - r * 0.1f, r * 0.2f, p);
+            case 9: { // Cyber Mecha glowing cyan visor
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF00E5FF);
+                c.drawRoundRect(-r * 0.28f, -r * 0.32f, r * 1.12f, r * 0.16f, r * 0.16f, r * 0.16f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK);
+                c.drawRoundRect(-r * 0.28f, -r * 0.32f, r * 1.12f, r * 0.16f, r * 0.16f, r * 0.16f, p);
+                break;
+            }
+            case 10: { // Skeleton King gold crown
+                path.reset();
+                path.moveTo(-r * 0.82f, -r * 0.72f);
+                path.lineTo(-r * 0.85f, -r * 1.58f);
+                path.lineTo(-r * 0.30f, -r * 1.10f);
+                path.lineTo(0f, -r * 1.68f);
+                path.lineTo(r * 0.30f, -r * 1.10f);
+                path.lineTo(r * 0.85f, -r * 1.58f);
+                path.lineTo(r * 0.82f, -r * 0.72f);
+                path.close();
+                fillInkPath(c, p, path, 0xFFFACC15, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(INK);
+                c.drawCircle(r * 0.36f, -r * 0.04f, r * 0.24f, p);
+                break;
+            }
+            case 11: { // Astronaut reflective gold visor
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFF59E0B);
+                c.drawOval(-r * 0.18f, -r * 0.56f, r * 0.96f, r * 0.44f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK);
+                c.drawOval(-r * 0.18f, -r * 0.56f, r * 0.96f, r * 0.44f, p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0x88FFFFFF);
+                c.drawOval(r * 0.12f, -r * 0.40f, r * 0.62f, -r * 0.12f, p);
+                break;
+            }
+            case 12: { // Void Knight curved horns
+                path.reset();
+                path.moveTo(-r * 0.50f, -r * 0.70f); path.lineTo(-r * 0.90f, -r * 1.72f); path.lineTo(-r * 0.12f, -r * 0.90f); path.close();
+                fillInkPath(c, p, path, 0xFFFFFFFF, sw);
+                path.reset();
+                path.moveTo(r * 0.50f, -r * 0.70f); path.lineTo(r * 0.90f, -r * 1.72f); path.lineTo(r * 0.12f, -r * 0.90f); path.close();
+                fillInkPath(c, p, path, 0xFFFFFFFF, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(INK);
+                c.drawCircle(r * 0.36f, 0f, r * 0.24f, p);
+                break;
+            }
+            case 13: { // Spartan bronze helmet + iconic flowing crimson crest plume (Screenshot #4!)
+                path.reset();
+                path.moveTo(-r * 0.45f, -r * 0.92f);
+                path.quadTo(r * 0.20f, -r * 1.95f, r * 1.25f, -r * 1.25f);
+                path.quadTo(r * 1.45f, -r * 0.30f, r * 1.15f, r * 0.45f);
+                path.quadTo(r * 0.90f, -r * 0.35f, r * 0.68f, -r * 0.85f);
+                path.close();
+                fillInkPath(c, p, path, 0xFFDC2626, sw);
+                // Dark T-visor slit
+                p.setStyle(Paint.Style.FILL); p.setColor(INK);
+                c.drawRect(r * 0.12f, -r * 0.24f, r * 0.92f, r * 0.08f, p);
+                c.drawRect(r * 0.46f, -r * 0.24f, r * 0.72f, r * 0.72f, p);
+                break;
+            }
+            case 14: { // Demon Hunter spiky burgundy hair + checkered ear ornament
+                path.reset();
+                path.moveTo(-r * 0.95f, -r * 0.10f);
+                path.lineTo(-r * 1.25f, -r * 0.85f);
+                path.lineTo(-r * 0.45f, -r * 1.45f);
+                path.lineTo(r * 0.25f, -r * 1.15f);
+                path.lineTo(r * 0.95f, -r * 1.25f);
+                path.lineTo(r * 0.92f, -r * 0.22f);
+                path.close();
+                fillInkPath(c, p, path, 0xFF7F1D1D, sw);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF10B981);
+                c.drawRect(-r * 0.45f, r * 0.30f, -r * 0.12f, r * 0.95f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw * 0.7f); p.setColor(INK);
+                c.drawRect(-r * 0.45f, r * 0.30f, -r * 0.12f, r * 0.95f, p);
+                break;
+            }
+            default: { // Glitch OG expressive eye
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+                c.drawCircle(r * 0.38f, -r * 0.08f, r * 0.20f, p);
                 break;
             }
         }
+        c.restore();
+    }
+
+    private static void fillInkPath(Canvas c, Paint p, Path path, int col, float sw) {
+        p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK); c.drawPath(path, p);
+    }
+
+    private static void fillInkCircle(Canvas c, Paint p, float cx, float cy, float r, int col, float sw) {
+        p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawCircle(cx, cy, r, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(INK); c.drawCircle(cx, cy, r, p);
     }
 }
