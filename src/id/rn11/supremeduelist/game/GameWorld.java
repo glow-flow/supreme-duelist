@@ -453,7 +453,7 @@ public final class GameWorld {
         // Auto-charge weapon skill
         WeaponDef w = WeaponDef.get(f.weaponId);
         float passiveCd = (settings.charPassives && f.charId == 14) ? 0.88f : 1f;
-        float cd = Math.max(1.5f, w.cooldown * f.cdMul * passiveCd);
+        float cd = Math.max(1.0f, (w.cooldown * f.cdMul * passiveCd) / Math.max(0.4f, settings.skillSpeedMul));
         if (f.skillCharge < 1f) {
             f.skillCharge = Math.min(1f, f.skillCharge + dt / cd);
         }
@@ -521,7 +521,7 @@ public final class GameWorld {
             if (settings.gravityMode == Settings.GRAV_ZERO) {
                 f.vy += (f.inY * 420f - f.vy) * Math.min(1f, localDt * 6f);
             } else if (f.inY < -0.55f && f.jumpCooldown <= 0f && (f.onGround || f.airJumpsLeft > 0)) {
-                float jumpV = (settings.battleMode == Settings.BM_SUPER_JUMP) ? -980f : -690f;
+                float jumpV = ((settings.battleMode == Settings.BM_SUPER_JUMP) ? -980f : -690f) * settings.jumpMul;
                 if (settings.charPassives && f.charId == 8) jumpV *= 1.12f; // Shadow Ninja
                 if (!f.onGround) f.airJumpsLeft--;
                 f.vy = jumpV;
@@ -869,6 +869,7 @@ public final class GameWorld {
 
     private void applyDamage(Fighter target, int attackerSlot, float dmg, float kvx, float kvy, int burstCol) {
         if (!target.alive) return;
+        dmg *= settings.damageMul;
         if (settings.oneHitKo && !target.isZombie) dmg = target.maxHp + 10f;
 
         if (target.timeSlowTimer > 0f) {

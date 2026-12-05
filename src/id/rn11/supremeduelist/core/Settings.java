@@ -25,8 +25,9 @@ public final class Settings {
     };
 
     public static final String[] GRAVITY_NAMES = { "Normal", "Low-G", "Zero-G" };
-    public static final String[] AI_NAMES = { "Santai", "Normal", "Gila", "Boss Anime" };
+    public static final String[] AI_NAMES = { "easy", "normal", "hard", "boss" };
 
+    // Left-column toggle switches (matching real Supreme Game Settings!)
     public boolean energyShield = true;
     public boolean instantKo = true;
     public int gravityMode = GRAV_NORMAL;
@@ -38,6 +39,11 @@ public final class Settings {
     public boolean bigHead = false;
     public boolean oneHitKo = false;
     public boolean suddenDeath = false;
+
+    // Right-column sliders (matching real Supreme Game Settings!)
+    public float damageMul = 1.0f;     // 0.5x .. 2.0x
+    public float jumpMul = 1.0f;       // 0.7x .. 1.6x
+    public float skillSpeedMul = 1.0f; // 0.5x .. 2.0x
 
     // Soccer toggles
     public boolean soccerGoalkeeper = true;
@@ -56,6 +62,28 @@ public final class Settings {
         load();
     }
 
+    public void resetDefaults() {
+        energyShield = true;
+        instantKo = true;
+        gravityMode = GRAV_NORMAL;
+        charPassives = true;
+        showHealthNum = true;
+        dynamicCamera = true;
+        sfxEnabled = true;
+        dedicatedSkillBtn = false;
+        bigHead = false;
+        oneHitKo = false;
+        suddenDeath = false;
+        damageMul = 1.0f;
+        jumpMul = 1.0f;
+        skillSpeedMul = 1.0f;
+        soccerGoalkeeper = true;
+        soccerTurrets = false;
+        soccerWeapons = true;
+        battleMode = BM_CLASSIC;
+        save();
+    }
+
     public void load() {
         energyShield = sp.getBoolean("energyShield", true);
         instantKo = sp.getBoolean("instantKo", true);
@@ -68,6 +96,9 @@ public final class Settings {
         bigHead = sp.getBoolean("bigHead", false);
         oneHitKo = sp.getBoolean("oneHitKo", false);
         suddenDeath = sp.getBoolean("suddenDeath", false);
+        damageMul = sp.getFloat("damageMul", 1.0f);
+        jumpMul = sp.getFloat("jumpMul", 1.0f);
+        skillSpeedMul = sp.getFloat("skillSpeedMul", 1.0f);
         soccerGoalkeeper = sp.getBoolean("soccerGoalkeeper", true);
         soccerTurrets = sp.getBoolean("soccerTurrets", false);
         soccerWeapons = sp.getBoolean("soccerWeapons", true);
@@ -90,6 +121,9 @@ public final class Settings {
             .putBoolean("bigHead", bigHead)
             .putBoolean("oneHitKo", oneHitKo)
             .putBoolean("suddenDeath", suddenDeath)
+            .putFloat("damageMul", damageMul)
+            .putFloat("jumpMul", jumpMul)
+            .putFloat("skillSpeedMul", skillSpeedMul)
             .putBoolean("soccerGoalkeeper", soccerGoalkeeper)
             .putBoolean("soccerTurrets", soccerTurrets)
             .putBoolean("soccerWeapons", soccerWeapons)
