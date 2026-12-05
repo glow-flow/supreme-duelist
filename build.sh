@@ -7,7 +7,7 @@ ANDROID_JAR="/data/data/com.termux/files/usr/share/java/android.jar"
 FW_RES="/system/framework/framework-res.apk"
 KEYSTORE="/data/data/com.termux/files/home/faker_ig_analytics_app/fakerig.keystore"
 KEYPASS="fakerig123"
-APK_OUT="$BUILD/SupremeDuelistLite-v1.0.0.apk"
+APK_OUT="$BUILD/OverdriveDuelist-v1.0.0.apk"
 BACKUP_DIR="/sdcard/Download/07_APK_Installer"
 
 rm -rf "$BUILD"
@@ -49,7 +49,7 @@ SIZE_KB=$(( $(stat -c%s "$APK_OUT") / 1024 ))
 echo "SUCCESS: $APK_OUT (${SIZE_KB} KB)"
 
 mkdir -p "$BACKUP_DIR"
-cp "$APK_OUT" "$BACKUP_DIR/SupremeDuelistLite-v1.0.0.apk"
+cp "$APK_OUT" "$BACKUP_DIR/OverdriveDuelist-v1.0.0.apk"
 
 if [ "${1:-}" = "--install" ]; then
   echo "Installing to Redmi Note 11 via ADB pm install..."

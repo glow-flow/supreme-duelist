@@ -53,11 +53,11 @@ public final class MainMenuRenderer {
         // Top-left iconic crown + SUPREME DUELIST / STICKMAN emblem (Screenshot #1)
         float logoX = w * 0.095f;
         UiPrimitives.drawCrownIcon(c, p, path, logoX, h * 0.088f, h * 0.105f);
-        UiPrimitives.drawOutlinedText(c, p, "SUPREME", logoX, h * 0.165f, h * 0.056f,
+        UiPrimitives.drawOutlinedText(c, p, "OVERDRIVE", logoX, h * 0.165f, h * 0.056f,
             0xFFFFE135, UiTheme.INK_DARK, h * 0.011f, Paint.Align.CENTER);
         UiPrimitives.drawOutlinedText(c, p, "DUELIST", logoX, h * 0.222f, h * 0.062f,
             0xFFFFE135, UiTheme.INK_DARK, h * 0.011f, Paint.Align.CENTER);
-        UiPrimitives.drawOutlinedText(c, p, "STICKMAN LITE", logoX, h * 0.258f, h * 0.026f,
+        UiPrimitives.drawOutlinedText(c, p, "STICKMAN", logoX, h * 0.258f, h * 0.026f,
             0xFFFFFFFF, UiTheme.INK_DARK, h * 0.006f, Paint.Align.CENTER);
 
         // Bottom-center Loading Assets bar
@@ -114,7 +114,7 @@ public final class MainMenuRenderer {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3f); p.setColor(UiTheme.ACCENT_CYAN);
         c.drawRoundRect(tmp, 8f, 8f, p);
 
-        UiPrimitives.drawOutlinedText(c, p, "Duelist Lite", avX + avS + 14f, avY + avS * 0.42f,
+        UiPrimitives.drawOutlinedText(c, p, "Overdrive", avX + avS + 14f, avY + avS * 0.42f,
             h * 0.030f, 0xFFFFFFFF, UiTheme.INK_DARK, 3.5f, Paint.Align.LEFT);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF071A33);
@@ -125,7 +125,7 @@ public final class MainMenuRenderer {
         c.drawRoundRect(tmp, 5f, 5f, p);
 
         // Top-Center SUPREME DUELIST / STICKMAN Bracketed Logo (Screenshot #2)
-        UiPrimitives.drawOutlinedText(c, p, "SUPREME DUELIST", w * 0.5f, hdrH * 0.62f,
+        UiPrimitives.drawOutlinedText(c, p, "OVERDRIVE DUELIST", w * 0.5f, hdrH * 0.62f,
             h * 0.056f, 0xFFEAF4FF, 0xFF0A1D38, 8f, Paint.Align.CENTER);
         UiPrimitives.drawOutlinedText(c, p, "STICKMAN", w * 0.5f, hdrH * 0.91f,
             h * 0.028f, 0xFFFF9800, 0xFF0A1D38, 4.5f, Paint.Align.CENTER);
