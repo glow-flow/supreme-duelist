@@ -23,7 +23,8 @@ public final class SoundSynth {
     public static final int SFX_NOKIA = 8;
     public static final int SFX_CLICK = 9;
     public static final int SFX_GOAL = 10;
-    private static final int SFX_COUNT = 11;
+    public static final int SFX_MAHORAGA_WHEEL = 11;
+    private static final int SFX_COUNT = 12;
 
     private final short[][] bank = new short[SFX_COUNT][];
     private final int[] vSfx = new int[MAX_VOICES];
@@ -128,6 +129,18 @@ public final class SoundSynth {
             float env = 1f - 0.4f * (t / d);
             return ((float) Math.sin(2 * Math.PI * f * t) * 0.7f
                   + (float) Math.sin(2 * Math.PI * f * 2f * t) * 0.3f) * env * 0.65f;
+        });
+        // 11: Mahoraga Dharma Wheel — Sacred Bronze Bell "KLANG!"
+        bank[SFX_MAHORAGA_WHEEL] = synth(0.68f, (t, d) -> {
+            float envBody   = (float) Math.exp(-t * 3.8f);
+            float envStrike = (float) Math.exp(-t * 42f);
+            float fmMod = (float) Math.sin(2 * Math.PI * 1680f * t) * 4.2f * envStrike;
+            float strike = (float) Math.sin(2 * Math.PI * 1190f * t + fmMod) * envStrike * 0.55f;
+            float p1 = (float) Math.sin(2 * Math.PI * 440f * t) * 0.45f;
+            float p2 = (float) Math.sin(2 * Math.PI * 528f * t) * 0.30f;
+            float p3 = (float) Math.sin(2 * Math.PI * 1188f * t) * 0.22f * (float) Math.exp(-t * 6.5f);
+            float p4 = (float) Math.sin(2 * Math.PI * 1760f * t) * 0.14f * (float) Math.exp(-t * 9.5f);
+            return (strike + (p1 + p2 + p3 + p4) * envBody) * 0.85f;
         });
     }
 

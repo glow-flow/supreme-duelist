@@ -52,6 +52,7 @@ public final class GameWorld {
 
     public final Fighter[] fighters = new Fighter[MAX_FIGHTERS];
     public int activePlayerCount = 2;
+    private final MahoragaBrain[] mahoragaBrains = new MahoragaBrain[4];
 
     // Match state
     public float timeSec = 0f;
@@ -166,6 +167,7 @@ public final class GameWorld {
             fighters[i].capeId = fighters[i].charId;
             fighters[i].weaponId = (i * 3) % WeaponDef.ALL.length;
         }
+        for (int i = 0; i < 4; i++) mahoragaBrains[i] = new MahoragaBrain();
         fighters[0].isCpu = false;
         fighters[1].isCpu = true;
         fighters[2].isCpu = true;
@@ -193,6 +195,7 @@ public final class GameWorld {
             fighters[i].vampiric = false;
             fighters[i].bodyScale = 1f;
             fighters[i].weaponScale = 1f;
+            mahoragaBrains[i].resetMatch(false);
         }
         soccerScoreL = 0;
         soccerScoreR = 0;
@@ -270,6 +273,11 @@ public final class GameWorld {
             f.weaponScale = (settings.battleMode == Settings.BM_GIANT_WEAPON) ? 1.85f : 1f;
             f.bodyScale = 1f;
             f.reset(sp[0], sp[1], face, baseHp);
+            if (i < 4) {
+                mahoragaBrains[i].resetMatch(true);
+                f.mahoragaWheelDeg = mahoragaBrains[i].getWheelAngleDeg();
+                f.mahoragaAdaptCharge = mahoragaBrains[i].getAdaptCharge();
+            }
         }
 
         if (gameMode == MODE_SOCCER) {
@@ -1277,6 +1285,25 @@ public final class GameWorld {
         for (int i = 0; i < MAX_FIGHTERS; i++) {
             Fighter f = fighters[i];
             if (!f.active || !f.alive || !f.isCpu) continue;
+            if (f.aiLevel == Settings.AI_MAHORAGA && f.slot < 4 && gameMode != MODE_SOCCER) {
+                Fighter enemy = findNearestEnemy(f);
+                MahoragaBrain brain = mahoragaBrains[f.slot];
+                boolean wheelTurned = brain.step(this, f, enemy, dt,
+                    prActive, prType, prTeam, prX, prY, prVx, prVy, prRadius);
+                f.mahoragaWheelDeg = brain.getWheelAngleDeg();
+                f.mahoragaAdaptCharge = brain.getAdaptCharge();
+                if (wheelTurned) {
+                    sfx.play(SoundSynth.SFX_MAHORAGA_WHEEL, 1.0f);
+                    spawnSpriteVfx(SpriteBank.VFX_ADAPT_PULSE,
+                        f.nx[Fighter.N_NECK], f.ny[Fighter.N_NECK],
+                        0f, 250f * f.bodyScale, 0.42f);
+                    spawnBurst(f.nx[Fighter.N_HEAD], f.ny[Fighter.N_HEAD] - 30f * f.bodyScale,
+                        14, 0xFFFACC15, 240f);
+                    spawnText(f.x, f.y - 82f, "ADAPTED!", 0xFFFACC15);
+                    shakeMag = Math.max(shakeMag, 7f);
+                }
+                continue;
+            }
             f.aiThinkTimer -= dt;
             f.aiOrbitPhase += dt * (4.5f + f.aiLevel * 1.4f);
             if (f.aiThinkTimer > 0f) continue;
@@ -1591,6 +1618,15 @@ public final class GameWorld {
             }
         }
 
+        // Background-Layer Adaptation Pulse VFX (strictly behind Mahoraga character at 50% opacity!)
+        for (int i = 0; i < MAX_SVFX; i++) {
+            if (svTimer[i] <= 0f || svKind[i] != SpriteBank.VFX_ADAPT_PULSE) continue;
+            float prog = 1f - (svTimer[i] / svDur[i]);
+            int fIdx = Math.min(3, (int) (prog * 4f));
+            int alpha = (int) (128f * Math.min(1f, (1f - prog) * 1.8f));
+            SpriteBank.drawVfxFrame(c, p, svKind[i], fIdx, svX[i], svY[i], svAngle[i], svSize[i], alpha);
+        }
+
         // Fighters
         boolean bootsFight = (settings.battleMode == Settings.BM_BOOTS_FIGHT);
         for (int i = 0; i < MAX_FIGHTERS; i++) {
@@ -1613,7 +1649,7 @@ public final class GameWorld {
 
         // Angle-Aware 4-Frame Sprite VFX (Smears, Wind Cannon, 360 Gravity Pulse, Hitstop, Dust)
         for (int i = 0; i < MAX_SVFX; i++) {
-            if (svTimer[i] <= 0f) continue;
+            if (svTimer[i] <= 0f || svKind[i] == SpriteBank.VFX_ADAPT_PULSE) continue;
             float prog = 1f - (svTimer[i] / svDur[i]);
             int fIdx = Math.min(3, (int) (prog * 4f));
             int alpha = (int) (255f * Math.min(1f, (1f - prog) * 1.8f));

@@ -6,6 +6,7 @@ import android.graphics.Path;
 import id.rn11.supremeduelist.content.CharacterDef;
 import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.WeaponDef;
+import id.rn11.supremeduelist.core.Settings;
 
 /**
  * 12-Node Active Ragdoll Stickman + 3-Node Verlet Cape/Scarf + 14-point Slash Trail.
@@ -36,7 +37,7 @@ public final class Fighter {
     public boolean isCpu;
     public boolean isZombie;
     public int zombieType;       // 0=Zombie, 1=Skeleton, 2=Pumpkin Ghost
-    public int aiLevel = 1;      // 0..3
+    public int aiLevel = 1;      // 0=easy, 1=normal, 2=hard, 3=boss, 4=m4hor4g4
 
     // Loadout (3-part Mix & Match)
     public int charId;
@@ -117,6 +118,8 @@ public final class Fighter {
     public float aiThinkTimer = 0f;
     public float aiOrbitPhase = 0f;
     public float aiTargetX = 0f, aiTargetY = 0f;
+    public float mahoragaWheelDeg = 0f;
+    public float mahoragaAdaptCharge = 0f;
 
     public int wins = 0;
     public int streak = 0;
@@ -379,7 +382,19 @@ public final class Fighter {
         p.setStyle(Paint.Style.FILL);
         p.setColor(drawColor);
         c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR, p);
-        if (!SpriteBank.drawHelmetSprite(c, p, headId, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
+        boolean isMahoraga = (isCpu && aiLevel == Settings.AI_MAHORAGA);
+        if (isMahoraga) {
+            if (!SpriteBank.drawMahoragaHelm(c, p, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
+                if (!SpriteBank.drawHelmetSprite(c, p, headId, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
+                    CharacterDef.drawHead(c, p, path, headId, nx[N_HEAD], ny[N_HEAD], headR,
+                        facing, Math.max(0f, hp / Math.max(1f, maxHp)), timeSec, drawColor);
+                }
+            }
+            // Compact 2D Side-View Dharma Wheel floating directly above Mahoraga's head
+            SpriteBank.drawDharmaWheel(c, p,
+                nx[N_HEAD], ny[N_HEAD] - headR * 1.92f,
+                Math.max(46f, headR * 2.75f), mahoragaWheelDeg, mahoragaAdaptCharge);
+        } else if (!SpriteBank.drawHelmetSprite(c, p, headId, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
             CharacterDef.drawHead(c, p, path, headId, nx[N_HEAD], ny[N_HEAD], headR,
                 facing, Math.max(0f, hp / Math.max(1f, maxHp)), timeSec, drawColor);
         }

@@ -126,16 +126,13 @@ public final class LoadoutRenderer {
         String mapLabel;
         if (selectedMode == GameWorld.MODE_SURVIVAL) {
             mapLabel = "Zombie Mode";
-            Bitmap survBg = SpriteBank.getArena(101);
-            drawThumbOrFallback(c, p, survBg != null ? survBg : thumbZombie, S_INNER, 0xFF1A1026);
+            drawThumbOrFallback(c, p, thumbZombie, S_INNER, 0xFF1A1026);
         } else if (selectedMode == GameWorld.MODE_DOUBLE_TROUBLE) {
             mapLabel = "Double Trouble";
-            Bitmap dblBg = SpriteBank.getArena(10);
-            drawThumbOrFallback(c, p, dblBg != null ? dblBg : thumbDouble, S_INNER, 0xFF1E293B);
+            drawThumbOrFallback(c, p, thumbDouble, S_INNER, 0xFF1E293B);
         } else if (selectedMode == GameWorld.MODE_SOCCER) {
             mapLabel = "Soccer";
-            Bitmap socBg = SpriteBank.getArena(100);
-            drawThumbOrFallback(c, p, socBg != null ? socBg : thumbSoccer, S_INNER, 0xFF14532D);
+            drawThumbOrFallback(c, p, thumbSoccer, S_INNER, 0xFF14532D);
         } else {
             mapLabel = ArenaDef.NAMES[world.arenaId];
             drawArenaMiniature(c, p, S_INNER, world.arenaId, animTime);
@@ -240,44 +237,35 @@ public final class LoadoutRenderer {
         float sx = w / ArenaDef.WORLD_W;
         float sy = h / ArenaDef.WORLD_H;
 
-        // Real Non-AI Arena WebP Backdrop inside Map Preview Card
-        Bitmap bgBmp = SpriteBank.getArena(arenaId);
-        if (bgBmp != null && !bgBmp.isRecycled()) {
-            drawThumbOrFallback(c, p, bgBmp, dst, a.bgTop);
-        } else {
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(a.bgTop);
-            c.drawRect(l, t, l + w, t + h * 0.55f, p);
-            p.setColor(a.bgBottom);
-            c.drawRect(l, t + h * 0.55f, l + w, t + h, p);
-        }
+        // Two-tone sky
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(a.bgTop);
+        c.drawRect(l, t, l + w, t + h * 0.55f, p);
+        p.setColor(a.bgBottom);
+        c.drawRect(l, t + h * 0.55f, l + w, t + h, p);
 
-        // Hazard pool at bottom (subtle overlay if lava/acid/water)
-        if (a.hazardType != ArenaDef.HAZ_VOID) {
-            int hazCol = (a.hazardType == ArenaDef.HAZ_LAVA) ? 0xAAFF5722
-                : (a.hazardType == ArenaDef.HAZ_ACID ? 0xAA22C55E : 0xAA0EA5E9);
-            float hy = t + a.baseHazardY * sy;
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(hazCol);
-            c.drawRect(l, hy, l + w, t + h, p);
-        }
+        // Hazard pool at bottom
+        int hazCol = (a.hazardType == ArenaDef.HAZ_LAVA) ? 0xFFFF5722
+            : (a.hazardType == ArenaDef.HAZ_ACID ? 0xFF22C55E
+            : (a.hazardType == ArenaDef.HAZ_WATER ? 0xFF0EA5E9 : 0xFF090D16));
+        float hy = t + a.baseHazardY * sy;
+        p.setColor(hazCol);
+        c.drawRect(l, hy, l + w, t + h, p);
 
-        // Platforms (Textured Platform Beams)
+        // Platforms
         for (int i = 0; i < a.platforms.length; i++) {
             ArenaDef.Platform pl = a.platforms[i];
             float px = l + pl.bx * sx;
             float py = t + pl.by * sy;
             float pw = pl.w * sx;
-            float ph = Math.max(6f, pl.h * sy);
-            if (!SpriteBank.drawPlatformSprite(c, p, arenaId, pl.type, px, py, pw, ph)) {
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(a.platColor);
-                c.drawRect(px, py, px + pw, py + ph, p);
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(1.8f);
-                p.setColor(a.platBorder);
-                c.drawRect(px, py, px + pw, py + ph, p);
-            }
+            float ph = Math.max(4f, pl.h * sy);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(a.platColor);
+            c.drawRect(px, py, px + pw, py + ph, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.8f);
+            p.setColor(a.platBorder);
+            c.drawRect(px, py, px + pw, py + ph, p);
         }
 
         // Saws
@@ -372,28 +360,32 @@ public final class LoadoutRenderer {
                 slot == tabB ? UiTheme.BTN_BLUE_HI : 0xFF1A3A63,
                 0xFF06152B, 0xFFFFFFFF, h * 0.025f, pressedBtnId == idB ? 0.93f : 1f);
 
+            int aiIdx = Math.max(0, Math.min(Settings.AI_NAMES.length - 1, f.aiLevel));
+            boolean isMhrg = (slot < world.activePlayerCount && f.isCpu && f.aiLevel == Settings.AI_MAHORAGA);
             String rLbl = (slot >= world.activePlayerCount) ? "OFF"
-                : (f.isCpu ? "CPU-" + Settings.AI_NAMES[f.aiLevel] : "Player");
+                : (f.isCpu ? "CPU-" + Settings.AI_NAMES[aiIdx] : "Player");
             int roleId = baseId + ACT_ROLE;
             sink.add(roleId, hdrX, h * 0.114f, hdrX + hdrW, h * 0.172f);
-            p.setStyle(Paint.Style.FILL); p.setColor(0xFF0A2244);
+            p.setStyle(Paint.Style.FILL); p.setColor(isMhrg ? 0xFF2B0A18 : 0xFF0A2244);
             tmp.set(hdrX, h * 0.114f, hdrX + hdrW, h * 0.172f);
             c.drawRoundRect(tmp, 8f, 8f, p);
             UiPrimitives.drawOutlinedText(c, p, rLbl, cx, h * 0.153f, h * 0.026f,
-                0xFFFFEA00, UiTheme.INK_DARK, 3f, Paint.Align.CENTER);
+                isMhrg ? 0xFFFDE047 : 0xFFFFEA00, UiTheme.INK_DARK, 3f, Paint.Align.CENTER);
         } else {
+            int aiIdx = Math.max(0, Math.min(Settings.AI_NAMES.length - 1, f.aiLevel));
+            boolean isMhrg = (slot != 0 && selectedMode == GameWorld.MODE_1P && f.aiLevel == Settings.AI_MAHORAGA);
             String rLbl = (slot == 0) ? "Player"
                 : (selectedMode == GameWorld.MODE_2P || selectedMode == GameWorld.MODE_SOCCER ? "Player"
-                : (selectedMode == GameWorld.MODE_SURVIVAL ? "P2 Co-op" : "CPU-" + Settings.AI_NAMES[f.aiLevel]));
+                : (selectedMode == GameWorld.MODE_SURVIVAL ? "P2 Co-op" : "CPU-" + Settings.AI_NAMES[aiIdx]));
             int roleId = baseId + ACT_ROLE;
             sink.add(roleId, hdrX, h * 0.046f, hdrX + hdrW, h * 0.120f);
-            p.setStyle(Paint.Style.FILL); p.setColor(0xFF0A2244);
+            p.setStyle(Paint.Style.FILL); p.setColor(isMhrg ? 0xFF2B0A18 : 0xFF0A2244);
             tmp.set(hdrX, h * 0.046f, hdrX + hdrW, h * 0.120f);
             c.drawRoundRect(tmp, 10f, 10f, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(0xFF2D6CA8);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(isMhrg ? 0xFFFACC15 : 0xFF2D6CA8);
             c.drawRoundRect(tmp, 10f, 10f, p);
             UiPrimitives.drawOutlinedText(c, p, rLbl, cx, h * 0.095f, h * 0.032f,
-                0xFFFFEA00, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
+                isMhrg ? 0xFFFDE047 : 0xFFFFEA00, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
         }
 
         // Translucent partner stickman behind in 3P/4P mode (Screenshot #7)
@@ -490,28 +482,30 @@ public final class LoadoutRenderer {
             c.drawLine(cx, cy - 34f * sc + bob, cx + dir * 56f * sc, cy + 14f * sc + bob, p);
         }
 
-        // Crisp Hero Head + Non-AI Helmet Sprite
+        // Crisp Hero Head (Mahoraga Helm + compact 2D side-view Dharma Wheel above head!)
         float headR = 34f * sc;
         float headY = cy - 88f * sc + bob;
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(UiTheme.INK_DARK);
-        c.drawCircle(cx, headY, headR + 6f * sc, p);
-        p.setColor(f.color);
-        c.drawCircle(cx, headY, headR, p);
-        if (!SpriteBank.drawHelmetSprite(c, p, f.headId, cx, headY, headR, dir)) {
+        if (f.isCpu && f.aiLevel == Settings.AI_MAHORAGA) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(UiTheme.INK_DARK);
+            c.drawCircle(cx, headY, headR + 5f * sc, p);
+            p.setColor(f.color);
+            c.drawCircle(cx, headY, headR, p);
+            if (!SpriteBank.drawMahoragaHelm(c, p, cx, headY, headR, dir)) {
+                CharacterDef.drawHead(c, p, path, f.headId, cx, headY, headR, dir, 0.5f, animTime, f.color);
+            }
+            SpriteBank.drawDharmaWheel(c, p, cx, headY - headR * 1.92f,
+                headR * 2.75f, (animTime * 28f) % 360f, 0.85f);
+        } else {
             CharacterDef.drawHead(c, p, path, f.headId, cx, headY, headR,
                 dir, 0.5f, animTime, f.color);
         }
 
-        // Equipped Weapon Sprite (Idle frame, grip locked to hand)
+        // Equipped Weapon with thick cartoon ink outlines
         WeaponDef wd = WeaponDef.get(f.weaponId);
-        float handX = cx + dir * 56f * sc;
-        float handY = cy + 14f * sc + bob;
-        float aimRad = (dir >= 0f) ? -0.58f : (float) (Math.PI + 0.58f);
-        if (!SpriteBank.drawWeaponSprite(c, p, f.weaponId, 0, handX, handY, aimRad, 118f * sc)) {
-            WeaponDef.drawWeapon(c, p, wd, handX, handY,
-                cx + dir * 134f * sc, cy - 44f * sc + bob,
-                sc * 1.15f, false, wd.accentColor);
-        }
+        WeaponDef.drawWeapon(c, p, wd,
+            cx + dir * 56f * sc, cy + 14f * sc + bob,
+            cx + dir * 134f * sc, cy - 44f * sc + bob,
+            sc * 1.15f, false, wd.accentColor);
     }
 }

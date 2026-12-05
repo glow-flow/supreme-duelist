@@ -17,6 +17,7 @@ import id.rn11.supremeduelist.content.WeaponDef;
 import id.rn11.supremeduelist.core.Settings;
 import id.rn11.supremeduelist.game.Fighter;
 import id.rn11.supremeduelist.game.GameWorld;
+import id.rn11.supremeduelist.game.MahoragaBrain;
 
 /**
  * Modular 90fps Hardware-Accelerated SurfaceView Orchestrator.
@@ -106,6 +107,7 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
     public GameView(Context ctx) {
         super(ctx);
         SpriteBank.init(ctx);
+        MahoragaBrain.init(ctx);
         this.settings = new Settings(ctx);
         this.sfx = new SoundSynth();
         this.sfx.setEnabled(settings.sfxEnabled);
@@ -470,7 +472,7 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
         if (id == MainMenuRenderer.ID_MODE_2P) { selectedMode = GameWorld.MODE_2P; world.activePlayerCount = 2; world.fighters[1].isCpu = false; switchScreen(SCR_LOADOUT); return; }
         if (id == MainMenuRenderer.ID_MODE_3P) { selectedMode = GameWorld.MODE_4P; world.activePlayerCount = 3; leftTabSlot = 0; rightTabSlot = 1; switchScreen(SCR_LOADOUT); return; }
         if (id == MainMenuRenderer.ID_MODE_4P) { selectedMode = GameWorld.MODE_4P; world.activePlayerCount = 4; leftTabSlot = 0; rightTabSlot = 1; switchScreen(SCR_LOADOUT); return; }
-        if (id == MainMenuRenderer.ID_MODE_BOSS) { selectedMode = GameWorld.MODE_1P; world.activePlayerCount = 2; world.fighters[1].isCpu = true; world.fighters[1].aiLevel = 3; switchScreen(SCR_LOADOUT); return; }
+        if (id == MainMenuRenderer.ID_MODE_BOSS) { selectedMode = GameWorld.MODE_1P; world.activePlayerCount = 2; world.fighters[1].isCpu = true; world.fighters[1].aiLevel = Settings.AI_MAHORAGA; switchScreen(SCR_LOADOUT); return; }
         if (id == MainMenuRenderer.ID_MODE_SURVIVAL) { selectedMode = GameWorld.MODE_SURVIVAL; world.activePlayerCount = 1; world.fighters[1].isCpu = true; switchScreen(SCR_LOADOUT); return; }
 
         if (id == LoadoutRenderer.ID_TAB_S1) { leftTabSlot = 0; return; }
@@ -562,14 +564,14 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
                         pickerSlot = slot; pickerType = PickerDrawerRenderer.PICK_COLOR; pickerPage = 0;
                         pickerOnLeft = true;
                     } else if (selectedMode == GameWorld.MODE_1P) {
-                        f.aiLevel = (f.aiLevel + 1) % 4;
+                        f.aiLevel = (f.aiLevel + 1) % Settings.AI_NAMES.length;
                     } else if (selectedMode == GameWorld.MODE_SURVIVAL) {
                         f.isCpu = !f.isCpu;
                         world.activePlayerCount = f.isCpu ? 1 : 2;
                     } else {
                         if (slot >= world.activePlayerCount) { world.activePlayerCount = slot + 1; f.isCpu = false; }
                         else if (!f.isCpu) { f.isCpu = true; f.aiLevel = 1; }
-                        else if (f.aiLevel < 3) { f.aiLevel++; }
+                        else if (f.aiLevel < Settings.AI_NAMES.length - 1) { f.aiLevel++; }
                         else if (slot >= 2) { world.activePlayerCount = slot; }
                         else { f.isCpu = false; }
                     }

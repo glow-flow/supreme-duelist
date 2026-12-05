@@ -25,7 +25,8 @@ public final class Settings {
     };
 
     public static final String[] GRAVITY_NAMES = { "Normal", "Low-G", "Zero-G" };
-    public static final String[] AI_NAMES = { "easy", "normal", "hard", "boss" };
+    public static final int AI_MAHORAGA = 4;
+    public static final String[] AI_NAMES = { "easy", "normal", "hard", "boss", "m4hor4g4" };
 
     // Left-column toggle switches (matching real Supreme Game Settings!)
     public boolean energyShield = true;

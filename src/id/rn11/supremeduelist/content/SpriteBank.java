@@ -27,7 +27,8 @@ public final class SpriteBank {
     public static final int VFX_GRAVITY_PULSE = 3;
     public static final int VFX_IMPACT_HITSTOP = 4;
     public static final int VFX_DUST_SPARKS   = 5;
-    public static final int VFX_COUNT         = 6;
+    public static final int VFX_ADAPT_PULSE   = 6;
+    public static final int VFX_COUNT         = 7;
 
     private static final String BASE = "overdrive/";
 
@@ -69,7 +70,8 @@ public final class SpriteBank {
         "vfx/vfx_wind_cannon.webp",
         "vfx/vfx_gravity_pulse.webp",
         "vfx/vfx_impact_hitstop.webp",
-        "vfx/vfx_dust_sparks.webp"
+        "vfx/vfx_dust_sparks.webp",
+        "vfx/vfx_adapt_pulse.webp"
     };
 
     private static AssetManager am;
@@ -90,8 +92,8 @@ public final class SpriteBank {
     private static final Bitmap[] vfx = new Bitmap[VFX_COUNT];
     private static final boolean[] vfxTried = new boolean[VFX_COUNT];
 
-    private static Bitmap propSaw, propPortal, propChain;
-    private static boolean sawTried, portalTried, chainTried;
+    private static Bitmap propSaw, propPortal, propChain, bmpDharmaWheel, bmpMahoragaHelm;
+    private static boolean sawTried, portalTried, chainTried, dharmaWheelTried, mahoragaHelmTried;
 
     // Pre-allocated scratch rects (single render thread, zero per-frame GC!)
     private static final Rect sSrc = new Rect();
@@ -213,6 +215,81 @@ public final class SpriteBank {
             vfx[vfxKind] = decodeAsset(VFX_FILES[vfxKind], Bitmap.Config.ARGB_8888, 1);
         }
         return vfx[vfxKind];
+    }
+
+    public static Bitmap getDharmaWheel() {
+        if (am == null) return null;
+        if (!dharmaWheelTried) {
+            dharmaWheelTried = true;
+            bmpDharmaWheel = decodeAsset("vfx/dharma_wheel.webp", Bitmap.Config.ARGB_8888, 1);
+        }
+        return bmpDharmaWheel;
+    }
+
+    public static Bitmap getMahoragaHelm() {
+        if (am == null) return null;
+        if (!mahoragaHelmTried) {
+            mahoragaHelmTried = true;
+            bmpMahoragaHelm = decodeAsset("helmets/mahoraga_helm.webp", Bitmap.Config.ARGB_8888, 1);
+        }
+        return bmpMahoragaHelm;
+    }
+
+    /** Draws Mahoraga's helmet snapped to stickman head (256x256 RGBA, head at (128,138) r=56). */
+    public static boolean drawMahoragaHelm(Canvas c, Paint p, float cx, float cy, float headR, float facing) {
+        Bitmap bmp = getMahoragaHelm();
+        if (bmp == null || bmp.isRecycled()) return false;
+        float size = headR * 4.55f;
+        float offY = (138f - 128f) / 256f * size;
+        c.save();
+        c.translate(cx, cy);
+        if (facing < 0f) c.scale(-1f, 1f);
+        sDst.set(-size * 0.5f, -size * 0.5f - offY, size * 0.5f, size * 0.5f - offY);
+        p.setFilterBitmap(true);
+        p.setAlpha(255);
+        c.drawBitmap(bmp, null, sDst, p);
+        c.restore();
+        return true;
+    }
+
+    /**
+     * Draws the 8-frame 2D Side-View Horizontal Dharma Wheel floating above Mahoraga's head.
+     * Sprite sheet: 2048x256 RGBA (8 cells x 256x256), each frame rotates 5.625 deg (45 deg full loop).
+     */
+    public static void drawDharmaWheel(Canvas c, Paint p, float cx, float cy,
+                                       float size, float angleDeg, float adaptCharge) {
+        Bitmap bmp = getDharmaWheel();
+        c.save();
+        c.translate(cx, cy);
+        if (bmp != null && !bmp.isRecycled()) {
+            int cell = bmp.getHeight();
+            int nFrames = Math.max(1, bmp.getWidth() / Math.max(1, cell));
+            int fIdx = ((int) Math.floor(angleDeg / 5.625f)) % nFrames;
+            if (fIdx < 0) fIdx += nFrames;
+            sSrc.set(fIdx * cell, 0, (fIdx + 1) * cell, cell);
+            float half = size * 0.5f;
+            sDst.set(-half, -half, half, half);
+            p.setFilterBitmap(true);
+            p.setAlpha(255);
+            c.drawBitmap(bmp, sSrc, sDst, p);
+        } else {
+            // Procedural side-view golden ellipse fallback
+            float rx = size * 0.44f, ry = size * 0.16f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(2.5f, size * 0.06f));
+            p.setColor(0xFFFACC15);
+            sDst.set(-rx, -ry, rx, ry);
+            c.drawOval(sDst, p);
+        }
+        if (adaptCharge > 0.72f) {
+            int a = (int) (135f * Math.min(1f, (adaptCharge - 0.72f) / 0.28f));
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.4f);
+            p.setColor(0x00FFF176 | (a << 24));
+            sDst.set(-size * 0.48f, -size * 0.19f, size * 0.48f, size * 0.19f);
+            c.drawOval(sDst, p);
+        }
+        c.restore();
     }
 
     /**
