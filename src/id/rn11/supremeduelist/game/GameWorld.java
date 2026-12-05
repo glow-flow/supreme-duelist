@@ -513,7 +513,7 @@ public final class GameWorld {
 
         // Trigger skill on classic outer-rim release or dedicated button
         if (canAct && f.skillCharge >= 1f) {
-            boolean releasedOuter = (!f.inActive && f.prevInActive && f.peakMag > 0.72f && !settings.dedicatedSkillBtn);
+            boolean releasedOuter = (!f.inActive && f.prevInActive && f.peakMag > 0.72f && (!settings.dedicatedSkillBtn || f.isCpu));
             if (f.triggerSkillReq || releasedOuter) {
                 f.triggerSkillReq = false;
                 castWeaponSkill(f, f.lastDirX, f.lastDirY);
@@ -1276,6 +1276,17 @@ public final class GameWorld {
                 } else {
                     winnerText = (w.isCpu ? "CPU " : "P") + (winnerSlot + 1) + " (" + CharacterDef.get(w.charId).name + ") WINS!";
                     winnerColor = w.color;
+                }
+            }
+            for (int i = 0; i < 4; i++) {
+                Fighter mf = fighters[i];
+                if (mf.active && mf.isCpu && mf.aiLevel == Settings.AI_MAHORAGA && gameMode != MODE_SOCCER) {
+                    boolean won = (teamsAlive == 1 && mf.teamId == fighters[winnerSlot].teamId);
+                    boolean selfKo = (!won && mf.y + 44f * mf.bodyScale >= hazardY - 30f && mf.hitCooldown <= 0f);
+                    int gen = mahoragaBrains[i].onRoundEnd(won, selfKo);
+                    if (gen > 0) {
+                        spawnText(ArenaDef.WORLD_W * 0.5f, 220f, "MAHORAGA EVOLVED (GEN " + gen + ")", 0xFFFACC15);
+                    }
                 }
             }
         }
