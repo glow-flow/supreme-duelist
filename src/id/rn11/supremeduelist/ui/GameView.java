@@ -12,6 +12,7 @@ import android.view.SurfaceView;
 import id.rn11.supremeduelist.audio.SoundSynth;
 import id.rn11.supremeduelist.content.ArenaDef;
 import id.rn11.supremeduelist.content.CharacterDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.WeaponDef;
 import id.rn11.supremeduelist.core.Settings;
 import id.rn11.supremeduelist.game.Fighter;
@@ -104,6 +105,7 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
 
     public GameView(Context ctx) {
         super(ctx);
+        SpriteBank.init(ctx);
         this.settings = new Settings(ctx);
         this.sfx = new SoundSynth();
         this.sfx.setEnabled(settings.sfxEnabled);

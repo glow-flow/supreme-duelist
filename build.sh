@@ -18,6 +18,7 @@ aapt package -f -m \
   -J "$BUILD/gen" \
   -M "$ROOT/AndroidManifest.xml" \
   -S "$ROOT/res" \
+  -A "$ROOT/assets" \
   -I "$FW_RES" \
   -F "$BUILD/app.unaligned.apk"
 

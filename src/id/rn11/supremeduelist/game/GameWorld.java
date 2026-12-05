@@ -1,10 +1,14 @@
 package id.rn11.supremeduelist.game;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import id.rn11.supremeduelist.audio.SoundSynth;
 import id.rn11.supremeduelist.content.ArenaDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.CharacterDef;
 import id.rn11.supremeduelist.content.WeaponDef;
 import id.rn11.supremeduelist.core.Settings;
@@ -121,6 +125,27 @@ public final class GameWorld {
 
     private int rng = 0x1337C0DE;
     private final Path sharedPath = new Path();
+    private final Rect tmpSrc = new Rect();
+    private final RectF tmpDst = new RectF();
+
+    // Zero-GC Angle-Aware Sprite VFX Ring Buffer (Smears, Wind Cannon, 360 Gravity Pulse, Hitstop, Dust)
+    private static final int MAX_SVFX = 24;
+    private final int[] svKind = new int[MAX_SVFX];
+    private final float[] svX = new float[MAX_SVFX];
+    private final float[] svY = new float[MAX_SVFX];
+    private final float[] svAngle = new float[MAX_SVFX];
+    private final float[] svSize = new float[MAX_SVFX];
+    private final float[] svTimer = new float[MAX_SVFX];
+    private final float[] svDur = new float[MAX_SVFX];
+    private int svHead = 0;
+
+    private void spawnSpriteVfx(int kind, float x, float y, float angleRad, float size, float dur) {
+        int i = svHead;
+        svHead = (svHead + 1) % MAX_SVFX;
+        svKind[i] = kind; svX[i] = x; svY[i] = y;
+        svAngle[i] = angleRad; svSize[i] = size;
+        svTimer[i] = dur; svDur[i] = Math.max(0.05f, dur);
+    }
 
     public static final int[] CLASSIC_COLORS = {
         0xFF00E5FF, // P1 Cyan
@@ -301,6 +326,7 @@ public final class GameWorld {
 
     private void clearPools() {
         for (int i = 0; i < MAX_PARTICLES; i++) ptLife[i] = 0f;
+        for (int i = 0; i < MAX_SVFX; i++) svTimer[i] = 0f;
         for (int i = 0; i < MAX_PROJ; i++) prActive[i] = false;
         for (int i = 0; i < MAX_TEXTS; i++) txLife[i] = 0f;
     }
@@ -374,6 +400,7 @@ public final class GameWorld {
         }
 
         updateParticles(dt);
+        for (int i = 0; i < MAX_SVFX; i++) if (svTimer[i] > 0f) svTimer[i] = Math.max(0f, svTimer[i] - dt);
         updateTexts(dt);
         updateShake(rawDt);
         updateCamera(rawDt);
@@ -629,6 +656,8 @@ public final class GameWorld {
         WeaponDef w = WeaponDef.get(f.weaponId);
         int abCol = f.currentAbilityColor();
         f.skillCharge = 0f;
+        f.activeStrikeTimer = 0.24f;
+        f.recoilTimer = 0.52f;
 
         // Every weapon gives a subtle recovery boost when aiming opposite fall!
         if (!f.onGround && dy > 0.3f) {
@@ -642,18 +671,22 @@ public final class GameWorld {
                 f.vy = dy * 640f - 120f;
                 spawnProj(PR_DELAY_SLASH, f.slot, f.teamId, f.x + dx * 70f, f.y + dy * 40f,
                     0, 0, 88f, 24f * f.dmgMul, 0.7f, abCol);
+                spawnSpriteVfx(w.id == 13 ? SpriteBank.VFX_SLASH_CRIMSON : SpriteBank.VFX_SLASH_CYAN,
+                    f.nx[Fighter.N_R_HAND], f.ny[Fighter.N_R_HAND], f.aimAngle, 210f * f.bodyScale, 0.24f);
                 sfx.play(SoundSynth.SFX_SLASH, 1f);
                 spawnBurst(f.x, f.y, 14, abCol, 280f);
                 break;
             }
-            case 1: // Gravity Hammer: Singularity Slam
+            case 1: // Gravity Hammer: 360-degree Singularity Pulse at Hammer Head!
             case 18: { // Nokia 3310 Hammer: Concrete Cracker
-                f.vy = 520f;
-                spawnProj(PR_SHOCKWAVE, f.slot, f.teamId, f.x, f.y + 20f,
+                float hx = f.nx[Fighter.N_WTIP], hy = f.ny[Fighter.N_WTIP];
+                if (dy > 0.35f) f.vy = Math.max(f.vy, 460f);
+                spawnProj(PR_SHOCKWAVE, f.slot, f.teamId, hx, hy,
                     0, 0, 175f, 26f * f.dmgMul, 0.35f, abCol);
+                spawnSpriteVfx(SpriteBank.VFX_GRAVITY_PULSE, hx, hy, 0f, 290f * f.bodyScale, 0.32f);
                 shakeMag = Math.max(shakeMag, 16f);
                 sfx.play(w.id == 18 ? SoundSynth.SFX_NOKIA : SoundSynth.SFX_HEAVY, 1f);
-                spawnBurst(f.x, f.y + 20f, 20, abCol, 340f);
+                spawnBurst(hx, hy, 20, abCol, 340f);
                 break;
             }
             case 2: // Chain Scythe: Reaper Hook pull
@@ -707,7 +740,10 @@ public final class GameWorld {
                 sfx.play(SoundSynth.SFX_CLASH, 1f);
                 break;
             }
-            case 10: { // Serious Punch Gloves: Serious Wind Cannon
+            case 10: { // Serious Punch Gloves: Serious Wind Cannon (Glove stays visible + Wind Cone spawns in front!)
+                spawnSpriteVfx(SpriteBank.VFX_WIND_CANNON,
+                    f.nx[Fighter.N_R_HAND] + dx * 28f, f.ny[Fighter.N_R_HAND] + dy * 28f,
+                    f.aimAngle, 260f * f.bodyScale, 0.28f);
                 f.vx -= dx * 280f;
                 spawnProj(PR_SHOCKWAVE, f.slot, f.teamId, f.x + dx * 95f, f.y + dy * 55f,
                     dx * 420f, dy * 220f, 145f, 34f * f.dmgMul, 0.35f, 0xFFEF4444);
@@ -885,6 +921,7 @@ public final class GameWorld {
         target.hitCooldown = 0.24f;
         shakeMag = Math.max(shakeMag, Math.min(18f, dmg * 0.45f));
         spawnBurst(target.x, target.y, 12, burstCol, 280f);
+        spawnSpriteVfx(SpriteBank.VFX_IMPACT_HITSTOP, target.x, target.y, rand01() * 6.28f, Math.min(200f, 110f + dmg * 2.2f), 0.20f);
         spawnText(target.x, target.y - 48f, "-" + (int) Math.max(1, dmg), burstCol);
 
         // Skeleton King Undying Will
@@ -1410,10 +1447,25 @@ public final class GameWorld {
     }
 
     public void render(Canvas c, Paint p, int viewW, int viewH) {
-        // AMOLED Deep Background
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(arena.bgTop);
-        c.drawRect(0, 0, viewW, viewH, p);
+        // 100% Non-AI Code-Baked Arena Backdrop with Smooth 0.25x Parallax
+        Bitmap arenaBg = SpriteBank.getArena(arena.id);
+        if (arenaBg != null && !arenaBg.isRecycled()) {
+            float bgScale = Math.max(viewW / (float) arenaBg.getWidth(), viewH / (float) arenaBg.getHeight()) * 1.12f;
+            float dw = arenaBg.getWidth() * bgScale;
+            float dh = arenaBg.getHeight() * bgScale;
+            float parX = (ArenaDef.WORLD_W * 0.5f - camX) * 0.12f;
+            float parY = (ArenaDef.WORLD_H * 0.5f - camY) * 0.08f;
+            float ox = (viewW - dw) * 0.5f + parX;
+            float oy = (viewH - dh) * 0.5f + parY;
+            tmpDst.set(ox, oy, ox + dw, oy + dh);
+            p.setFilterBitmap(true);
+            p.setAlpha(255);
+            c.drawBitmap(arenaBg, null, tmpDst, p);
+        } else {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(arena.bgTop);
+            c.drawRect(0, 0, viewW, viewH, p);
+        }
 
         c.save();
         float baseScale = Math.min(viewW / ArenaDef.WORLD_W, viewH / ArenaDef.WORLD_H);
@@ -1421,13 +1473,6 @@ public final class GameWorld {
         c.translate(viewW * 0.5f + shakeX, viewH * 0.5f + shakeY);
         c.scale(s, s);
         c.translate(-camX, -camY);
-
-        // Subtle AMOLED Neon Grid Background
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.5f);
-        p.setColor(0x14FFFFFF);
-        for (int gx = 0; gx <= 1600; gx += 160) c.drawLine(gx, 0, gx, 900, p);
-        for (int gy = 0; gy <= 900; gy += 150) c.drawLine(0, gy, 1600, gy, p);
 
         // Portals
         if (arena.hasPortals) {
@@ -1454,36 +1499,46 @@ public final class GameWorld {
             }
         }
 
-        // Platforms
+        // Decorative bridge chains on Werewolf Village
+        if (arena.id == 10) {
+            Bitmap chainBmp = SpriteBank.getChainLink();
+            if (chainBmp != null && !chainBmp.isRecycled()) {
+                tmpDst.set(485, 672, 585, 704); c.drawBitmap(chainBmp, null, tmpDst, p);
+                tmpDst.set(1015, 672, 1115, 704); c.drawBitmap(chainBmp, null, tmpDst, p);
+            }
+        }
+
+        // Platforms (Textured 100% Non-AI Beams with Procedural Fallback)
         for (ArenaDef.Platform pl : arena.platforms) {
             if (pl.broken) continue;
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(pl.type == ArenaDef.PLAT_GLASS ? 0x667DD3FC : arena.platColor);
-            c.drawRoundRect(pl.x, pl.y, pl.x + pl.w, pl.y + pl.h, 8f, 8f, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3.5f);
-            p.setColor(pl.type == ArenaDef.PLAT_BOUNCE ? 0xFFF0ABFC : arena.platBorder);
-            c.drawRoundRect(pl.x, pl.y, pl.x + pl.w, pl.y + pl.h, 8f, 8f, p);
+            if (!SpriteBank.drawPlatformSprite(c, p, arena.id, pl.type, pl.x, pl.y, pl.w, pl.h)) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(pl.type == ArenaDef.PLAT_GLASS ? 0x667DD3FC : arena.platColor);
+                c.drawRoundRect(pl.x, pl.y, pl.x + pl.w, pl.y + pl.h, 8f, 8f, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(3.5f);
+                p.setColor(pl.type == ArenaDef.PLAT_BOUNCE ? 0xFFF0ABFC : arena.platBorder);
+                c.drawRoundRect(pl.x, pl.y, pl.x + pl.w, pl.y + pl.h, 8f, 8f, p);
+            }
             if (pl.type == ArenaDef.PLAT_GLASS && pl.crackTimer > 0f) {
-                p.setColor(0xFFFFFFFF);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f); p.setColor(0xFFFFFFFF);
                 c.drawLine(pl.x + pl.w * 0.3f, pl.y, pl.x + pl.w * 0.5f, pl.y + pl.h, p);
                 c.drawLine(pl.x + pl.w * 0.7f, pl.y, pl.x + pl.w * 0.55f, pl.y + pl.h, p);
             }
         }
 
-        // Sawblades
+        // Sawblades (4-Frame Animated WebP Prop)
+        Bitmap sawBmp = SpriteBank.getSawblade();
+        int sawFrame = ((int) (timeSec * 18f)) & 3;
         for (ArenaDef.Saw sw : arena.saws) {
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFCBD5E1);
-            c.drawCircle(sw.x, sw.y, sw.r, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(5f);
-            p.setColor(0xFFEF4444);
-            c.drawCircle(sw.x, sw.y, sw.r * 0.75f, p);
-            for (int k = 0; k < 6; k++) {
-                float a = sw.angle + k * 1.047f;
-                c.drawLine(sw.x, sw.y, sw.x + (float) Math.cos(a) * sw.r * 1.15f,
-                           sw.y + (float) Math.sin(a) * sw.r * 1.15f, p);
+            if (sawBmp != null && !sawBmp.isRecycled()) {
+                int cell = sawBmp.getHeight();
+                tmpSrc.set(sawFrame * cell, 0, (sawFrame + 1) * cell, cell);
+                tmpDst.set(sw.x - sw.r * 1.25f, sw.y - sw.r * 1.25f, sw.x + sw.r * 1.25f, sw.y + sw.r * 1.25f);
+                c.drawBitmap(sawBmp, tmpSrc, tmpDst, p);
+            } else {
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFFCBD5E1);
+                c.drawCircle(sw.x, sw.y, sw.r, p);
             }
         }
 
@@ -1556,6 +1611,15 @@ public final class GameWorld {
             c.drawCircle(ballX, ballY, 24f, p);
         }
 
+        // Angle-Aware 4-Frame Sprite VFX (Smears, Wind Cannon, 360 Gravity Pulse, Hitstop, Dust)
+        for (int i = 0; i < MAX_SVFX; i++) {
+            if (svTimer[i] <= 0f) continue;
+            float prog = 1f - (svTimer[i] / svDur[i]);
+            int fIdx = Math.min(3, (int) (prog * 4f));
+            int alpha = (int) (255f * Math.min(1f, (1f - prog) * 1.8f));
+            SpriteBank.drawVfxFrame(c, p, svKind[i], fIdx, svX[i], svY[i], svAngle[i], svSize[i], alpha);
+        }
+
         // Particles
         p.setStyle(Paint.Style.FILL);
         for (int i = 0; i < MAX_PARTICLES; i++) {
@@ -1581,13 +1645,17 @@ public final class GameWorld {
     }
 
     private void drawPortal(Canvas c, Paint p, float x, float y, int col) {
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(7f);
-        p.setColor(col);
+        Bitmap pBmp = SpriteBank.getPortalRing();
+        if (pBmp != null && !pBmp.isRecycled()) {
+            int cell = pBmp.getHeight();
+            int fIdx = ((int) (timeSec * 12f)) & 3;
+            tmpSrc.set(fIdx * cell, 0, (fIdx + 1) * cell, cell);
+            tmpDst.set(x - 42f, y - 62f, x + 42f, y + 62f);
+            c.drawBitmap(pBmp, tmpSrc, tmpDst, p);
+            return;
+        }
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(7f); p.setColor(col);
         c.drawOval(x - 24f, y - 48f, x + 24f, y + 48f, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor((col & 0x00FFFFFF) | 0x33000000);
-        c.drawOval(x - 22f, y - 46f, x + 22f, y + 46f, p);
     }
 
     private static float wrapAngle(float a) {

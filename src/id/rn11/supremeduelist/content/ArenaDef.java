@@ -56,7 +56,8 @@ public final class ArenaDef {
         "Rising Acid Lab",
         "Trampoline Chaos",
         "Conveyor Belt",
-        "Portal Arena"
+        "Portal Arena",
+        "Werewolf Village"
     };
 
     public final int id;
@@ -172,7 +173,7 @@ public final class ArenaDef {
                         new Platform(280, 610, 1040, 42, PLAT_CONVEYOR, 0,0,0),
                         new Platform(520, 420, 560, 28, PLAT_CONVEYOR, 0,0,0)
                     }, new Saw[0], stdSpawns);
-            default: // 9: Portal Arena
+            case 9: // Portal Arena
                 return new ArenaDef(9, NAMES[9], 0xFF050816, 0xFF14102E, 0xFF1E293B, 0xFF00E5FF,
                     HAZ_VOID, 845f, 1f, true, 280f, 440f, 1320f, 440f,
                     new Platform[]{
@@ -181,6 +182,16 @@ public final class ArenaDef {
                         new Platform(1210, 520, 200, 24, PLAT_NORMAL, 0,0,0),
                         new Platform(650, 370, 300, 24, PLAT_NORMAL, 0,0,0)
                     }, new Saw[0], stdSpawns);
+            default: // 10: Werewolf Village (Wide 5-platform gothic arena over lethal abyss!)
+                return new ArenaDef(10, NAMES[10], 0xFF121820, 0xFF3D3E2B, 0xFF5D4632, 0xFF140E09,
+                    HAZ_VOID, 855f, 1f, false, 0,0,0,0,
+                    new Platform[]{
+                        new Platform(80, 650, 415, 48, PLAT_NORMAL, 0,0,0),
+                        new Platform(575, 700, 450, 50, PLAT_NORMAL, 0,0,0),
+                        new Platform(1105, 650, 415, 48, PLAT_NORMAL, 0,0,0),
+                        new Platform(255, 450, 330, 38, PLAT_NORMAL, 0,0,0),
+                        new Platform(1015, 450, 330, 38, PLAT_NORMAL, 0,0,0)
+                    }, new Saw[0], new float[][]{{280, 540}, {1310, 540}, {420, 360}, {1180, 360}});
         }
     }
 

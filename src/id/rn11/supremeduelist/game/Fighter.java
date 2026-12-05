@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import id.rn11.supremeduelist.content.CharacterDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.WeaponDef;
 
 /**
@@ -93,6 +94,8 @@ public final class Fighter {
     public float bleedTimer = 0f;
     public float hitFlash = 0f;
     public float hitCooldown = 0f;
+    public float activeStrikeTimer = 0f;
+    public float recoilTimer = 0f;
     public float portalCooldown = 0f;
     public float gojoInfinityCd = 0f;
     public float undyingTimer = 0f;
@@ -150,6 +153,8 @@ public final class Fighter {
         this.bleedTimer = 0f;
         this.hitFlash = 0f;
         this.hitCooldown = 0f;
+        this.activeStrikeTimer = 0f;
+        this.recoilTimer = 0f;
         this.portalCooldown = 0f;
         this.gojoInfinityCd = 0f;
         this.undyingTimer = 0f;
@@ -260,10 +265,12 @@ public final class Fighter {
         nx[N_WTIP] = nx[N_R_HAND] + cosA * reach;
         ny[N_WTIP] = ny[N_R_HAND] + sinA * reach;
 
-        // Decay temporary weapon extend (Nyoibo Power Pole)
+        // Decay temporary weapon extend & 4-state sprite timers
         if (weaponExtend > 1f) {
             weaponExtend = Math.max(1f, weaponExtend - dt * 2.8f);
         }
+        if (activeStrikeTimer > 0f) activeStrikeTimer = Math.max(0f, activeStrikeTimer - dt);
+        if (recoilTimer > 0f) recoilTimer = Math.max(0f, recoilTimer - dt);
 
         // Update 3-node Verlet cape/headband
         cx[0] = nx[N_NECK] - facing * 8f * s;
@@ -368,15 +375,29 @@ public final class Fighter {
         p.setColor(bodyDef.accentColor);
         c.drawLine(nx[N_NECK], ny[N_NECK] + 6f * s, nx[N_PELVIS], ny[N_PELVIS] - 4f * s, p);
 
-        // 4. Procedural Head (Mix & Match headId)
-        CharacterDef.drawHead(c, p, path, headId, nx[N_HEAD], ny[N_HEAD], headR,
-            facing, Math.max(0f, hp / Math.max(1f, maxHp)), timeSec, drawColor);
+        // 4. Stickman Base Head + SpriteBank Non-AI Helmet (fallback to procedural CharacterDef)
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(drawColor);
+        c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR, p);
+        if (!SpriteBank.drawHelmetSprite(c, p, headId, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
+            CharacterDef.drawHead(c, p, path, headId, nx[N_HEAD], ny[N_HEAD], headR,
+                facing, Math.max(0f, hp / Math.max(1f, maxHp)), timeSec, drawColor);
+        }
 
-        // 5. Weapon
+        // 5. Pivot-Locked 4-State Weapon Sprite (Idle -> Charge -> Active Strike -> Recoil)
         if (!bootsFight) {
-            WeaponDef.drawWeapon(c, p, WeaponDef.get(weaponId),
-                nx[N_R_HAND], ny[N_R_HAND], nx[N_WTIP], ny[N_WTIP],
-                s * weaponScale, skillCharge >= 1f, currentAbilityColor());
+            WeaponDef wDef = WeaponDef.get(weaponId);
+            int wFrame = 0;
+            if (activeStrikeTimer > 0f || Math.abs(weaponAngVel) > 6.5f) wFrame = 2;
+            else if (recoilTimer > 0f) wFrame = 3;
+            else if (skillCharge >= 1f || (inActive && peakMag > 0.65f)) wFrame = 1;
+            float reachWorld = wDef.reach * weaponScale * weaponExtend * s;
+            if (!SpriteBank.drawWeaponSprite(c, p, weaponId, wFrame,
+                    nx[N_R_HAND], ny[N_R_HAND], aimAngle, reachWorld)) {
+                WeaponDef.drawWeapon(c, p, wDef,
+                    nx[N_R_HAND], ny[N_R_HAND], nx[N_WTIP], ny[N_WTIP],
+                    s * weaponScale, skillCharge >= 1f, currentAbilityColor());
+            }
         }
 
         // 6. Energy Shield Bubble or Parry Aura
