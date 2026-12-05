@@ -46,10 +46,10 @@ public final class GameplayHudRenderer {
             "||", 0xCC1E3A5F, 0xCC3B699E, 0xCC0A2042, 0xFFFFFFFF, h * 0.034f,
             pressedBtnId == ID_PAUSE ? 0.90f : 1f);
 
-        // Floating Joysticks (only when no modal is open)
+        // Joysticks (Dynamic floating or Fixed anchored, only when no modal is open)
         boolean modalOpen = paused || world.waitingUpgrade || (world.roundOver && world.roundEndTimer > 0.35f);
         if (!modalOpen) {
-            drawFloatingJoysticks(c, p, tmp, w, h, animTime, world, joyPid, joyBaseX, joyBaseY, joyKnobX, joyKnobY);
+            drawJoysticks(c, p, tmp, w, h, animTime, world, settings, joyPid, joyBaseX, joyBaseY, joyKnobX, joyKnobY);
         }
 
         // Survival Upgrade Modal
@@ -246,51 +246,69 @@ public final class GameplayHudRenderer {
         }
     }
 
-    private static void drawFloatingJoysticks(Canvas c, Paint p, RectF tmp, int w, int h, float animTime,
-                                              GameWorld world, int[] joyPid,
-                                              float[] joyBaseX, float[] joyBaseY,
-                                              float[] joyKnobX, float[] joyKnobY) {
+    /** Fixed anchor X for player slot (0=BL, 1=BR, 2=TL, 3=TR). */
+    public static float getFixedJoyX(int slot, int w) {
+        return (slot % 2 == 1) ? (w * 0.865f) : (w * 0.135f);
+    }
+
+    /** Fixed anchor Y for player slot, avoiding corner HP bars in 3P/4P. */
+    public static float getFixedJoyY(int slot, int activeCount, int h) {
+        if (slot >= 2) return h * 0.29f;
+        return (activeCount > 2) ? (h * 0.71f) : (h * 0.77f);
+    }
+
+    private static void drawJoysticks(Canvas c, Paint p, RectF tmp, int w, int h, float animTime,
+                                      GameWorld world, Settings settings, int[] joyPid,
+                                      float[] joyBaseX, float[] joyBaseY,
+                                      float[] joyKnobX, float[] joyKnobY) {
         float maxR = Math.min(w, h) * 0.105f;
+        boolean fixedMode = !settings.dynamicJoystick;
         for (int i = 0; i < 4; i++) {
             Fighter f = world.fighters[i];
-            if (!f.active || f.isCpu || !f.alive || joyPid[i] < 0) continue;
-            float bx = joyBaseX[i], by = joyBaseY[i];
-            float kx = joyKnobX[i], ky = joyKnobY[i];
+            if (!f.active || f.isCpu || !f.alive) continue;
+            boolean active = (joyPid[i] >= 0);
+            if (!fixedMode && !active) continue;
+
+            float bx = fixedMode ? getFixedJoyX(i, w) : joyBaseX[i];
+            float by = fixedMode ? getFixedJoyY(i, world.activePlayerCount, h) : joyBaseY[i];
+            float kx = active ? joyKnobX[i] : bx;
+            float ky = active ? joyKnobY[i] : by;
             int abCol = f.currentAbilityColor();
 
-            // Base translucent navy ring
+            // Base translucent navy ring (slightly softer when fixed & idle)
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0x44081A33);
+            p.setColor(active ? 0x44081A33 : 0x2B081A33);
             c.drawCircle(bx, by, maxR, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(2.5f);
-            p.setColor(0x66FFFFFF);
+            p.setColor(active ? 0x66FFFFFF : 0x44FFFFFF);
             c.drawCircle(bx, by, maxR, p);
 
             // Pulsing aura when ability is full
             if (f.skillCharge >= 1f) {
                 float pulse = 1f + 0.08f * (float) Math.sin(animTime * 8f);
                 p.setStrokeWidth(5f);
-                p.setColor((abCol & 0x00FFFFFF) | 0x88000000);
+                p.setColor((abCol & 0x00FFFFFF) | (active ? 0x88000000 : 0x55000000));
                 c.drawCircle(bx, by, maxR * 1.10f * pulse, p);
             }
 
             // Ability charge arc
             p.setStrokeWidth(f.skillCharge >= 1f ? 7.5f : 4.5f);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(f.skillCharge >= 1f ? abCol : ((abCol & 0x00FFFFFF) | 0xAA000000));
+            int arcAlpha = (f.skillCharge >= 1f) ? (active ? 0xFF000000 : 0xAA000000) : (active ? 0xAA000000 : 0x66000000);
+            p.setColor((abCol & 0x00FFFFFF) | arcAlpha);
             tmp.set(bx - maxR, by - maxR, bx + maxR, by + maxR);
             c.drawArc(tmp, -90f, 360f * f.skillCharge, false, p);
 
             // Inner stickman-colored thumb knob with gloss & dark outline
             p.setStyle(Paint.Style.FILL);
-            p.setColor((f.color & 0x00FFFFFF) | 0xE6000000);
+            p.setColor((f.color & 0x00FFFFFF) | (active ? 0xE6000000 : 0x99000000));
             c.drawCircle(kx, ky, maxR * 0.42f, p);
-            p.setColor(0x55FFFFFF);
+            p.setColor(active ? 0x55FFFFFF : 0x33FFFFFF);
             c.drawCircle(kx - maxR * 0.11f, ky - maxR * 0.11f, maxR * 0.16f, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(3.5f);
-            p.setColor(UiTheme.INK_DARK);
+            p.setColor(active ? UiTheme.INK_DARK : 0x99081426);
             c.drawCircle(kx, ky, maxR * 0.42f, p);
         }
     }

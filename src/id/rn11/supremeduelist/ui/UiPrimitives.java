@@ -656,8 +656,23 @@ public final class UiPrimitives {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sz * 0.09f); p.setColor(0xFFFFFFFF);
                 c.drawLine(cx, cy + r * 0.42f, cx, cy + r * 0.88f, p);
                 break;
-            default: // Soccer Weapons
+            case 11: // Soccer Weapons
                 drawSoccerBallIcon(c, p, path, cx, cy, sz * 0.88f);
+                break;
+            case 12: // Joystick Mode (outer ring + thumb knob)
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sz * 0.08f); p.setColor(0xFFFFFFFF);
+                c.drawCircle(cx, cy, r * 0.92f, p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF38BDF8);
+                c.drawCircle(cx + r * 0.16f, cy - r * 0.14f, r * 0.42f, p);
+                p.setColor(0xFFFFFFFF);
+                c.drawCircle(cx + r * 0.06f, cy - r * 0.24f, r * 0.14f, p);
+                break;
+            default: // Dynamic Camera (viewfinder brackets + lens)
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sz * 0.08f); p.setColor(0xFFFFFFFF);
+                tmp.set(cx - r * 0.85f, cy - r * 0.58f, cx + r * 0.85f, cy + r * 0.58f);
+                c.drawRoundRect(tmp, r * 0.22f, r * 0.22f, p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF38BDF8);
+                c.drawCircle(cx, cy, r * 0.34f, p);
                 break;
         }
     }

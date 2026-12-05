@@ -34,6 +34,7 @@ public final class Settings {
     public boolean charPassives = true;
     public boolean showHealthNum = true;
     public boolean dynamicCamera = true;
+    public boolean dynamicJoystick = true;
     public boolean sfxEnabled = true;
     public boolean dedicatedSkillBtn = false;
     public boolean bigHead = false;
@@ -69,6 +70,7 @@ public final class Settings {
         charPassives = true;
         showHealthNum = true;
         dynamicCamera = true;
+        dynamicJoystick = true;
         sfxEnabled = true;
         dedicatedSkillBtn = false;
         bigHead = false;
@@ -91,6 +93,7 @@ public final class Settings {
         charPassives = sp.getBoolean("charPassives", true);
         showHealthNum = sp.getBoolean("showHealthNum", true);
         dynamicCamera = sp.getBoolean("dynamicCamera", true);
+        dynamicJoystick = sp.getBoolean("dynamicJoystick", true);
         sfxEnabled = sp.getBoolean("sfxEnabled", true);
         dedicatedSkillBtn = sp.getBoolean("dedicatedSkillBtn", false);
         bigHead = sp.getBoolean("bigHead", false);
@@ -116,6 +119,7 @@ public final class Settings {
             .putBoolean("charPassives", charPassives)
             .putBoolean("showHealthNum", showHealthNum)
             .putBoolean("dynamicCamera", dynamicCamera)
+            .putBoolean("dynamicJoystick", dynamicJoystick)
             .putBoolean("sfxEnabled", sfxEnabled)
             .putBoolean("dedicatedSkillBtn", dedicatedSkillBtn)
             .putBoolean("bigHead", bigHead)

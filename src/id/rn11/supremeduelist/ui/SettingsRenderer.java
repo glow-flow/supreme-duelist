@@ -17,7 +17,7 @@ public final class SettingsRenderer {
 
     public static final int ID_BACK = 112;
     public static final int ID_DEFAULT_SETTINGS = 123;
-    public static final int ID_SET_TOGGLE = 200; // 200..208
+    public static final int ID_SET_TOGGLE = 200; // 200..210
     public static final int ID_SET_SLIDER = 220; // 220..222
 
     private static final Typeface TF_BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
@@ -64,13 +64,13 @@ public final class SettingsRenderer {
         UiPrimitives.drawOutlinedText(c, p, "Game Settings", w * 0.5f, hdrH * 0.66f,
             h * 0.052f, 0xFFFFFFFF, UiTheme.INK_DARK, 5f, Paint.Align.CENTER);
 
-        // 2-Column Ice-White Cards
+        // 2-Column Ice-White Cards (7 rows x 2 cols)
         float cardW = w * 0.39f;
-        float cardH = h * 0.098f;
-        float gapY = h * 0.023f;
+        float cardH = h * 0.088f;
+        float gapY = h * 0.017f;
         float lx = w * 0.055f;
         float rx = w * 0.555f;
-        float sy = hdrH + h * 0.042f;
+        float sy = hdrH + h * 0.022f;
 
         String[] leftNames = { "Energy Shield", "Instant K.O", "Hero Passives", "Health Number", "One-Hit KO", "Sound FX" };
         boolean[] leftVals = { settings.energyShield, settings.instantKo, settings.charPassives,
@@ -80,8 +80,12 @@ public final class SettingsRenderer {
             drawToggleCard(c, p, path, tmp, ID_SET_TOGGLE + i, lx, t, lx + cardW, t + cardH,
                 leftNames[i], leftVals[i], i, sink, pressedBtnId == ID_SET_TOGGLE + i);
         }
+        // Row 7 Left: Joystick Mode (DYNAMIC vs FIXED)
+        float jt = sy + 6 * (cardH + gapY);
+        drawToggleCard(c, p, path, tmp, ID_SET_TOGGLE + 9, lx, jt, lx + cardW, jt + cardH,
+            "Joystick Mode", settings.dynamicJoystick, "DYNAMIC", "FIXED", 12, sink, pressedBtnId == ID_SET_TOGGLE + 9);
 
-        // Right Column: 3 Orange Sliders + 3 Toggles
+        // Right Column: 3 Orange Sliders + 4 Toggles
         drawSliderCard(c, p, path, tmp, ID_SET_SLIDER + 0, rx, sy + 0 * (cardH + gapY), rx + cardW, sy + 0 * (cardH + gapY) + cardH,
             "Damage", String.format("x%.1f", settings.damageMul), (settings.damageMul - 0.5f) / 1.5f,
             6, sink, pressedBtnId == ID_SET_SLIDER + 0);
@@ -103,6 +107,9 @@ public final class SettingsRenderer {
 
         drawToggleCard(c, p, path, tmp, ID_SET_TOGGLE + 8, rx, sy + 5 * (cardH + gapY), rx + cardW, sy + 5 * (cardH + gapY) + cardH,
             "Soccer Weapons", settings.soccerWeapons, 11, sink, pressedBtnId == ID_SET_TOGGLE + 8);
+
+        drawToggleCard(c, p, path, tmp, ID_SET_TOGGLE + 10, rx, sy + 6 * (cardH + gapY), rx + cardW, sy + 6 * (cardH + gapY) + cardH,
+            "Dynamic Camera", settings.dynamicCamera, 13, sink, pressedBtnId == ID_SET_TOGGLE + 10);
 
         // Bottom Center "Default Settings" Beveled Button
         float defL = w * 0.40f, defR = w * 0.60f, defT = h * 0.895f, defB = h * 0.978f;
@@ -141,6 +148,13 @@ public final class SettingsRenderer {
                                        float l, float t, float r, float b,
                                        String title, boolean on, int iconKind,
                                        UiPrimitives.BtnSink sink, boolean pressed) {
+        drawToggleCard(c, p, path, tmp, id, l, t, r, b, title, on, "ON", "OFF", iconKind, sink, pressed);
+    }
+
+    private static void drawToggleCard(Canvas c, Paint p, Path path, RectF tmp, int id,
+                                       float l, float t, float r, float b,
+                                       String title, boolean on, String onLabel, String offLabel, int iconKind,
+                                       UiPrimitives.BtnSink sink, boolean pressed) {
         sink.add(id, l, t, r, b);
         drawCardShell(c, p, path, tmp, l, t, r, b, iconKind, pressed);
         float h = b - t;
@@ -153,8 +167,8 @@ public final class SettingsRenderer {
         c.drawText(title, l + h + 12f, t + h * 0.45f, p);
 
         p.setTextSize(h * 0.25f);
-        p.setColor(on ? 0xFFE65100 : 0xFF64748B);
-        c.drawText(on ? "ON" : "OFF", l + h + 12f, t + h * 0.80f, p);
+        p.setColor(on ? 0xFFE65100 : 0xFF335C81);
+        c.drawText(on ? onLabel : offLabel, l + h + 12f, t + h * 0.80f, p);
 
         // Authentic Pill Toggle Switch (Orange ON, Slate OFF)
         float swW = h * 1.18f, swH = h * 0.46f;

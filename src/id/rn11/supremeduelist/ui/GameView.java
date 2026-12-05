@@ -306,10 +306,16 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
             int slot = resolveTouchSlot(tx, ty);
             if (slot >= 0 && joyPid[slot] < 0) {
                 joyPid[slot] = pid;
-                joyBaseX[slot] = tx; joyBaseY[slot] = ty;
-                joyKnobX[slot] = tx; joyKnobY[slot] = ty;
-                world.fighters[slot].inActive = true;
-                world.fighters[slot].inX = 0f; world.fighters[slot].inY = 0f;
+                if (settings.dynamicJoystick) {
+                    joyBaseX[slot] = tx; joyBaseY[slot] = ty;
+                    joyKnobX[slot] = tx; joyKnobY[slot] = ty;
+                    world.fighters[slot].inActive = true;
+                    world.fighters[slot].inX = 0f; world.fighters[slot].inY = 0f;
+                } else {
+                    joyBaseX[slot] = GameplayHudRenderer.getFixedJoyX(slot, viewW);
+                    joyBaseY[slot] = GameplayHudRenderer.getFixedJoyY(slot, world.activePlayerCount, viewH);
+                    applyJoystickInput(slot, tx, ty, Math.min(viewW, viewH) * 0.105f);
+                }
             }
             return true;
         }
@@ -327,25 +333,7 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
                 int id = e.getPointerId(p);
                 for (int s = 0; s < 4; s++) {
                     if (joyPid[s] == id) {
-                        float mx = e.getX(p), my = e.getY(p);
-                        float dx = mx - joyBaseX[s], dy = my - joyBaseY[s];
-                        float dist = (float) Math.hypot(dx, dy);
-                        if (dist > maxR * 1.35f) {
-                            float pull = dist - maxR * 1.35f;
-                            joyBaseX[s] += (dx / dist) * pull;
-                            joyBaseY[s] += (dy / dist) * pull;
-                            dx = mx - joyBaseX[s]; dy = my - joyBaseY[s];
-                            dist = (float) Math.hypot(dx, dy);
-                        }
-                        float clamped = Math.min(dist, maxR);
-                        float nx = (dist > 0.01f) ? (dx / dist) : 0f;
-                        float ny = (dist > 0.01f) ? (dy / dist) : 0f;
-                        joyKnobX[s] = joyBaseX[s] + nx * clamped;
-                        joyKnobY[s] = joyBaseY[s] + ny * clamped;
-                        float norm = clamped / maxR;
-                        if (norm < 0.12f) { world.fighters[s].inX = 0f; world.fighters[s].inY = 0f; }
-                        else { world.fighters[s].inX = nx * norm; world.fighters[s].inY = ny * norm; }
-                        world.fighters[s].inActive = true;
+                        applyJoystickInput(s, e.getX(p), e.getY(p), maxR);
                     }
                 }
             }
@@ -378,6 +366,27 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
             return true;
         }
         return true;
+    }
+
+    private void applyJoystickInput(int s, float mx, float my, float maxR) {
+        float dx = mx - joyBaseX[s], dy = my - joyBaseY[s];
+        float dist = (float) Math.hypot(dx, dy);
+        if (settings.dynamicJoystick && dist > maxR * 1.35f) {
+            float pull = dist - maxR * 1.35f;
+            joyBaseX[s] += (dx / dist) * pull;
+            joyBaseY[s] += (dy / dist) * pull;
+            dx = mx - joyBaseX[s]; dy = my - joyBaseY[s];
+            dist = (float) Math.hypot(dx, dy);
+        }
+        float clamped = Math.min(dist, maxR);
+        float nx = (dist > 0.01f) ? (dx / dist) : 0f;
+        float ny = (dist > 0.01f) ? (dy / dist) : 0f;
+        joyKnobX[s] = joyBaseX[s] + nx * clamped;
+        joyKnobY[s] = joyBaseY[s] + ny * clamped;
+        float norm = clamped / maxR;
+        if (norm < 0.12f) { world.fighters[s].inX = 0f; world.fighters[s].inY = 0f; }
+        else { world.fighters[s].inX = nx * norm; world.fighters[s].inY = ny * norm; }
+        world.fighters[s].inActive = true;
     }
 
     private void updateSliderFromTouch(int sliderIdx, float touchX) {
@@ -501,7 +510,7 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
             return;
         }
 
-        if (id >= SettingsRenderer.ID_SET_TOGGLE && id < SettingsRenderer.ID_SET_TOGGLE + 10) {
+        if (id >= SettingsRenderer.ID_SET_TOGGLE && id < SettingsRenderer.ID_SET_TOGGLE + 12) {
             switch (id - SettingsRenderer.ID_SET_TOGGLE) {
                 case 0: settings.energyShield = !settings.energyShield; break;
                 case 1: settings.instantKo = !settings.instantKo; break;
@@ -512,6 +521,8 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
                 case 6: settings.gravityMode = (settings.gravityMode + 1) % 3; break;
                 case 7: settings.bigHead = !settings.bigHead; break;
                 case 8: settings.soccerWeapons = !settings.soccerWeapons; break;
+                case 9: settings.dynamicJoystick = !settings.dynamicJoystick; break;
+                case 10: settings.dynamicCamera = !settings.dynamicCamera; break;
             }
             settings.save();
             return;
