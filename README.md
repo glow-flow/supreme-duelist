@@ -1,4 +1,4 @@
-# ⚔️ Supreme Duelist Lite
+# ⚔️ Overdrive Duelist
 
 **Ultra-lightweight, zero-asset, pure native Android stickman fighting game — engineered in Java 8 + `SurfaceView` Hardware Canvas for 90fps+ AMOLED chaos, zero ads, and instant 1P–4P local multiplayer.**
 
@@ -13,7 +13,7 @@
 - **Auto High Refresh Rate & Sticky Immersive Mode** — Automatically queries `Display.Mode` to lock the highest native refresh rate (90Hz / 120Hz AMOLED) in `sensorLandscape` with full-screen sticky immersive bars.
 - **Anti-Collision Multi-Touch Controls** — `pointerId`-locked floating joysticks per screen zone allow clean 2P side-by-side and 3P–4P 4-corner local battles on a single phone, plus an optional dedicated Skill button.
 - **Zero-Asset Procedural PCM Audio Synth** — Real-time 8-voice `AudioTrack` mixer (22,050 Hz mono, ~120 KB RAM, **0 KB APK audio footprint**) synthesizing 11 distinct SFX on startup: Slash, Metallic FM Clash, Heavy Bass Boom, Kamehameha Surge, Ice Crystal Freeze, Trampoline Bounce, Energy Shield Hum, KO Gong, Retro Monophonic Nokia 3310 Beep, UI Click, and Goal Horn.
-- **Classic Supreme Feel** — Energy Shield vs. Bend Down, Instant KO Hazards vs. Damage Recovery, Hitstop, KO Slow-Motion, Dynamic Zoom Camera, and full persistent settings via `SharedPreferences`.
+- **Tactile Ragdoll Combat Feel** — Energy Shield vs. Bend Down, Instant KO Hazards vs. Damage Recovery, Hitstop, KO Slow-Motion, Dynamic Zoom Camera, and full persistent settings via `SharedPreferences`.
 
 ## 🎮 Game Modes & Battle Modifiers
 
@@ -36,7 +36,7 @@
 
 ## 🗡️ The Arsenal — 20 Unique Weapons
 
-Every weapon uses a **Multi-Color Ability Rotation** inspired by classic Supreme Duelist:
+Every weapon uses a **Multi-Color Ability Rotation** that cycles dynamically on each cast:
 - 🔴 **RED** — Burst / High Damage
 - 🟣 **PURPLE** — Dash / Teleport / Pull
 - 🟢 **GREEN** — Shield / Control / Recovery
@@ -136,7 +136,7 @@ supreme-duelist/
     │   ├── Fighter.java                      # 12-node active ragdoll, 3-node Verlet cape & slash trail
     │   └── GameWorld.java                    # Physics engine, AI, skills, survival waves, soccer & zero-GC pools
     └── ui/
-        └── GameView.java                     # SurfaceView 90fps renderer, pixel-faithful UI, loadout & multi-touch HUD
+        └── GameView.java                     # SurfaceView 90fps renderer, crisp arcade UI, loadout & multi-touch HUD
 ```
 
 ## 🛠️ Building & Installing (Termux / CLI Android SDK)
