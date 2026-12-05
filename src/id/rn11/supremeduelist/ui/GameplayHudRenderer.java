@@ -6,6 +6,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 
 import id.rn11.supremeduelist.content.CharacterDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.core.Settings;
 import id.rn11.supremeduelist.game.Fighter;
 import id.rn11.supremeduelist.game.GameWorld;
@@ -212,11 +213,16 @@ public final class GameplayHudRenderer {
                 UiPrimitives.drawCrownIcon(c, p, path, px, textY - 6f, h * 0.024f);
             }
 
-            // Hero Portrait Badge + Ability Ready Orb
+            // Hero Portrait Badge + Non-AI Helmet Sprite + Ability Ready Orb
             p.setStyle(Paint.Style.FILL); p.setColor(0xEE0A2042);
             c.drawCircle(portCx, portCy, portR, p);
-            CharacterDef.drawHead(c, p, path, f.headId, portCx, portCy + 2f, portR * 0.56f,
-                right ? -1f : 1f, curRatio, animTime, f.color);
+            float pHeadR = portR * 0.40f;
+            p.setColor(f.color);
+            c.drawCircle(portCx, portCy + 4f, pHeadR, p);
+            if (!SpriteBank.drawHelmetSprite(c, p, f.headId, portCx, portCy + 4f, pHeadR, right ? -1f : 1f)) {
+                CharacterDef.drawHead(c, p, path, f.headId, portCx, portCy + 2f, portR * 0.56f,
+                    right ? -1f : 1f, curRatio, animTime, f.color);
+            }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f); p.setColor(f.color);
             c.drawCircle(portCx, portCy, portR, p);
 

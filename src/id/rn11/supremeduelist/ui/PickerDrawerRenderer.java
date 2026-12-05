@@ -8,6 +8,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 
 import id.rn11.supremeduelist.content.CharacterDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.WeaponDef;
 import id.rn11.supremeduelist.core.Settings;
 import id.rn11.supremeduelist.game.Fighter;
@@ -181,7 +182,22 @@ public final class PickerDrawerRenderer {
 
         if (pickerType == PICK_WEAPON) {
             WeaponDef wd = WeaponDef.ALL[idx];
-            WeaponDef.drawWeaponCardIcon(c, p, path, wd, cx, artCy, iconSz);
+            Bitmap wBmp = SpriteBank.getWeapon(idx);
+            if (wBmp != null && !wBmp.isRecycled()) {
+                int cell = wBmp.getHeight();
+                S_SRC.set(0, 0, cell, cell);
+                float sz = Math.min(w * 0.90f, (footerT - artTop) * 1.05f);
+                c.save();
+                c.translate(cx, artCy);
+                c.rotate(-20f);
+                tmp.set(-sz * 0.5f, -sz * 0.5f, sz * 0.5f, sz * 0.5f);
+                p.setFilterBitmap(true);
+                p.setAlpha(255);
+                c.drawBitmap(wBmp, S_SRC, tmp, p);
+                c.restore();
+            } else {
+                WeaponDef.drawWeaponCardIcon(c, p, path, wd, cx, artCy, iconSz);
+            }
             // Ability color dots in footer
             for (int a = 0; a < wd.abilityColors.length; a++) {
                 p.setStyle(Paint.Style.FILL);
@@ -189,7 +205,16 @@ public final class PickerDrawerRenderer {
                 c.drawCircle(l + 14f + a * 14f, footerT + footerH * 0.5f, 4.5f, p);
             }
         } else if (pickerType == PICK_SKIN) {
-            CharacterDef.drawHeroCardPortrait(c, p, path, idx, cx, artCy, iconSz, animTime);
+            float hr = iconSz * 0.24f;
+            float hy = artCy + iconSz * 0.08f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(UiTheme.INK_DARK);
+            c.drawCircle(cx, hy, hr + 3f, p);
+            p.setColor(0xFFFFFFFF);
+            c.drawCircle(cx, hy, hr, p);
+            if (!SpriteBank.drawHelmetSprite(c, p, idx, cx, hy, hr, 1f)) {
+                CharacterDef.drawHeroCardPortrait(c, p, path, idx, cx, artCy, iconSz, animTime);
+            }
         } else {
             int col = UiTheme.STICK_COLORS[idx];
             p.setStyle(Paint.Style.FILL);
@@ -258,10 +283,12 @@ public final class PickerDrawerRenderer {
 
         float cardT = pt + h * 0.14f, cardB = pb - 28f;
         float mid = w * 0.5f;
+        Bitmap socBg = SpriteBank.getArena(100);
+        Bitmap dblBg = SpriteBank.getArena(10);
         drawMiniGameCard(c, p, tmp, pl + 28f, cardT, mid - 16f, cardB,
-            ID_MODE_SOCCER, "SOCCER", "Ragdoll Football", thumbSoccer, 0xFF1B5E20, sink, pressedBtnId);
+            ID_MODE_SOCCER, "SOCCER", "Ragdoll Football", socBg != null ? socBg : thumbSoccer, 0xFF1B5E20, sink, pressedBtnId);
         drawMiniGameCard(c, p, tmp, mid + 16f, cardT, pr - 28f, cardB,
-            ID_MODE_DOUBLE, "DOUBLE TROUBLE", "2v2 Tag Team Chaos", thumbDouble, 0xFFB25E00, sink, pressedBtnId);
+            ID_MODE_DOUBLE, "DOUBLE TROUBLE", "2v2 Tag Team Chaos", dblBg != null ? dblBg : thumbDouble, 0xFFB25E00, sink, pressedBtnId);
     }
 
     private static void drawMiniGameCard(Canvas c, Paint p, RectF tmp,

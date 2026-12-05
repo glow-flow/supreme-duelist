@@ -9,6 +9,7 @@ import android.graphics.RectF;
 
 import id.rn11.supremeduelist.content.ArenaDef;
 import id.rn11.supremeduelist.content.CharacterDef;
+import id.rn11.supremeduelist.content.SpriteBank;
 import id.rn11.supremeduelist.content.WeaponDef;
 import id.rn11.supremeduelist.core.Settings;
 import id.rn11.supremeduelist.game.Fighter;
@@ -125,13 +126,16 @@ public final class LoadoutRenderer {
         String mapLabel;
         if (selectedMode == GameWorld.MODE_SURVIVAL) {
             mapLabel = "Zombie Mode";
-            drawThumbOrFallback(c, p, thumbZombie, S_INNER, 0xFF1A1026);
+            Bitmap survBg = SpriteBank.getArena(101);
+            drawThumbOrFallback(c, p, survBg != null ? survBg : thumbZombie, S_INNER, 0xFF1A1026);
         } else if (selectedMode == GameWorld.MODE_DOUBLE_TROUBLE) {
             mapLabel = "Double Trouble";
-            drawThumbOrFallback(c, p, thumbDouble, S_INNER, 0xFF1E293B);
+            Bitmap dblBg = SpriteBank.getArena(10);
+            drawThumbOrFallback(c, p, dblBg != null ? dblBg : thumbDouble, S_INNER, 0xFF1E293B);
         } else if (selectedMode == GameWorld.MODE_SOCCER) {
             mapLabel = "Soccer";
-            drawThumbOrFallback(c, p, thumbSoccer, S_INNER, 0xFF14532D);
+            Bitmap socBg = SpriteBank.getArena(100);
+            drawThumbOrFallback(c, p, socBg != null ? socBg : thumbSoccer, S_INNER, 0xFF14532D);
         } else {
             mapLabel = ArenaDef.NAMES[world.arenaId];
             drawArenaMiniature(c, p, S_INNER, world.arenaId, animTime);
@@ -236,35 +240,44 @@ public final class LoadoutRenderer {
         float sx = w / ArenaDef.WORLD_W;
         float sy = h / ArenaDef.WORLD_H;
 
-        // Two-tone sky
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(a.bgTop);
-        c.drawRect(l, t, l + w, t + h * 0.55f, p);
-        p.setColor(a.bgBottom);
-        c.drawRect(l, t + h * 0.55f, l + w, t + h, p);
+        // Real Non-AI Arena WebP Backdrop inside Map Preview Card
+        Bitmap bgBmp = SpriteBank.getArena(arenaId);
+        if (bgBmp != null && !bgBmp.isRecycled()) {
+            drawThumbOrFallback(c, p, bgBmp, dst, a.bgTop);
+        } else {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(a.bgTop);
+            c.drawRect(l, t, l + w, t + h * 0.55f, p);
+            p.setColor(a.bgBottom);
+            c.drawRect(l, t + h * 0.55f, l + w, t + h, p);
+        }
 
-        // Hazard pool at bottom
-        int hazCol = (a.hazardType == ArenaDef.HAZ_LAVA) ? 0xFFFF5722
-            : (a.hazardType == ArenaDef.HAZ_ACID ? 0xFF22C55E
-            : (a.hazardType == ArenaDef.HAZ_WATER ? 0xFF0EA5E9 : 0xFF090D16));
-        float hy = t + a.baseHazardY * sy;
-        p.setColor(hazCol);
-        c.drawRect(l, hy, l + w, t + h, p);
+        // Hazard pool at bottom (subtle overlay if lava/acid/water)
+        if (a.hazardType != ArenaDef.HAZ_VOID) {
+            int hazCol = (a.hazardType == ArenaDef.HAZ_LAVA) ? 0xAAFF5722
+                : (a.hazardType == ArenaDef.HAZ_ACID ? 0xAA22C55E : 0xAA0EA5E9);
+            float hy = t + a.baseHazardY * sy;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(hazCol);
+            c.drawRect(l, hy, l + w, t + h, p);
+        }
 
-        // Platforms
+        // Platforms (Textured Platform Beams)
         for (int i = 0; i < a.platforms.length; i++) {
             ArenaDef.Platform pl = a.platforms[i];
             float px = l + pl.bx * sx;
             float py = t + pl.by * sy;
             float pw = pl.w * sx;
-            float ph = Math.max(4f, pl.h * sy);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(a.platColor);
-            c.drawRect(px, py, px + pw, py + ph, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1.8f);
-            p.setColor(a.platBorder);
-            c.drawRect(px, py, px + pw, py + ph, p);
+            float ph = Math.max(6f, pl.h * sy);
+            if (!SpriteBank.drawPlatformSprite(c, p, arenaId, pl.type, px, py, pw, ph)) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(a.platColor);
+                c.drawRect(px, py, px + pw, py + ph, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.8f);
+                p.setColor(a.platBorder);
+                c.drawRect(px, py, px + pw, py + ph, p);
+            }
         }
 
         // Saws
@@ -477,16 +490,28 @@ public final class LoadoutRenderer {
             c.drawLine(cx, cy - 34f * sc + bob, cx + dir * 56f * sc, cy + 14f * sc + bob, p);
         }
 
-        // Crisp Hero Head
+        // Crisp Hero Head + Non-AI Helmet Sprite
         float headR = 34f * sc;
-        CharacterDef.drawHead(c, p, path, f.headId, cx, cy - 88f * sc + bob, headR,
-            dir, 0.5f, animTime, f.color);
+        float headY = cy - 88f * sc + bob;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(UiTheme.INK_DARK);
+        c.drawCircle(cx, headY, headR + 6f * sc, p);
+        p.setColor(f.color);
+        c.drawCircle(cx, headY, headR, p);
+        if (!SpriteBank.drawHelmetSprite(c, p, f.headId, cx, headY, headR, dir)) {
+            CharacterDef.drawHead(c, p, path, f.headId, cx, headY, headR,
+                dir, 0.5f, animTime, f.color);
+        }
 
-        // Equipped Weapon with thick cartoon ink outlines
+        // Equipped Weapon Sprite (Idle frame, grip locked to hand)
         WeaponDef wd = WeaponDef.get(f.weaponId);
-        WeaponDef.drawWeapon(c, p, wd,
-            cx + dir * 56f * sc, cy + 14f * sc + bob,
-            cx + dir * 134f * sc, cy - 44f * sc + bob,
-            sc * 1.15f, false, wd.accentColor);
+        float handX = cx + dir * 56f * sc;
+        float handY = cy + 14f * sc + bob;
+        float aimRad = (dir >= 0f) ? -0.58f : (float) (Math.PI + 0.58f);
+        if (!SpriteBank.drawWeaponSprite(c, p, f.weaponId, 0, handX, handY, aimRad, 118f * sc)) {
+            WeaponDef.drawWeapon(c, p, wd, handX, handY,
+                cx + dir * 134f * sc, cy - 44f * sc + bob,
+                sc * 1.15f, false, wd.accentColor);
+        }
     }
 }
