@@ -17,14 +17,21 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         requestHighRefreshRate();
 
         gameView = new GameView(this);
         setContentView(gameView);
+        gameView.requestApplyInsets();
         applyImmersiveMode();
     }
 
+    @SuppressWarnings("deprecation")
     private void requestHighRefreshRate() {
         try {
             Display display = getWindowManager().getDefaultDisplay();
@@ -40,11 +47,13 @@ public final class MainActivity extends Activity {
                 }
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
                 lp.preferredDisplayModeId = best.getModeId();
+                lp.preferredRefreshRate = best.getRefreshRate();
                 getWindow().setAttributes(lp);
             }
         } catch (Throwable ignored) {}
     }
 
+    @SuppressWarnings("deprecation")
     private void applyImmersiveMode() {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -59,7 +68,11 @@ public final class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) applyImmersiveMode();
+        if (hasFocus) {
+            applyImmersiveMode();
+        } else if (gameView != null) {
+            gameView.onWindowFocusLost();
+        }
     }
 
     @Override
@@ -73,6 +86,20 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         if (gameView != null) gameView.onPauseActivity();
         super.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && gameView != null) {
+            gameView.onTrimMemory();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (gameView != null) gameView.onDestroyActivity();
+        super.onDestroy();
     }
 
     @Override

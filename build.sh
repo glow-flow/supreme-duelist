@@ -5,8 +5,8 @@ ROOT="/data/data/com.termux/files/home/supreme_duelist_repo"
 BUILD="$ROOT/build"
 ANDROID_JAR="/data/data/com.termux/files/usr/share/java/android.jar"
 FW_RES="/system/framework/framework-res.apk"
-KEYSTORE="/data/data/com.termux/files/home/faker_ig_analytics_app/fakerig.keystore"
-KEYPASS="fakerig123"
+KEYSTORE="${OD_KEYSTORE:-/data/data/com.termux/files/home/faker_ig_analytics_app/fakerig.keystore}"
+KEYPASS="${OD_KEYPASS:-fakerig123}"
 APK_OUT="$BUILD/OverdriveDuelist-v1.0.0.apk"
 BACKUP_DIR="/sdcard/Download/07_APK_Installer"
 
@@ -15,6 +15,7 @@ mkdir -p "$BUILD/gen" "$BUILD/obj" "$BUILD/dex"
 
 echo "[1/5] Packaging resources with aapt..."
 aapt package -f -m \
+  -0 ogg -0 wav \
   -J "$BUILD/gen" \
   -M "$ROOT/AndroidManifest.xml" \
   -S "$ROOT/res" \
@@ -31,11 +32,11 @@ javac -encoding UTF-8 -source 1.8 -target 1.8 \
 
 echo "[3/5] Converting bytecode to DEX with d8..."
 find "$BUILD/obj" -name "*.class" > "$BUILD/classes.txt"
-d8 --min-api 26 --lib "$ANDROID_JAR" --output "$BUILD/dex" @"$BUILD/classes.txt"
+d8 --release --min-api 26 --lib "$ANDROID_JAR" --output "$BUILD/dex" @"$BUILD/classes.txt"
 
 echo "[4/5] Adding classes.dex and zipaligning..."
-(cd "$BUILD/dex" && aapt add "$BUILD/app.unaligned.apk" classes.dex)
-zipalign -f 4 "$BUILD/app.unaligned.apk" "$APK_OUT"
+(cd "$BUILD/dex" && aapt add "$BUILD/app.unaligned.apk" classes*.dex)
+zipalign -f -p 4 "$BUILD/app.unaligned.apk" "$APK_OUT"
 
 echo "[5/5] Signing APK..."
 apksigner sign \

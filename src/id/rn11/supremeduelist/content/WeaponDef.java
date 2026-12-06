@@ -18,6 +18,8 @@ public final class WeaponDef {
 
     public static final int CAT_MELEE = 0;
     public static final int CAT_ANIME = 1;
+    public static final int PLAYER_WEAPON_COUNT = 40;
+    public static final int ID_SWORD_OF_EXTERMINATION = 40;
 
     private static final int INK = 0xFF080E18;
     private static final Path S_PATH = new Path();
@@ -91,7 +93,50 @@ public final class WeaponDef {
         new WeaponDef(18, "Nokia 3310", "Concrete Cracker", CAT_ANIME,
             29f, 88f, 920f, 4.6f, 0xFF1E3A8A, 0xFF86EFAC, new int[]{AB_RED, AB_BLUE}),
         new WeaponDef(19, "Banana Cannon", "Slip-ocalypse", CAT_ANIME,
-            16f, 84f, 540f, 3.8f, 0xFFFACC15, 0xFFA16207, new int[]{AB_GREEN, AB_RED})
+            16f, 84f, 540f, 3.8f, 0xFFFACC15, 0xFFA16207, new int[]{AB_GREEN, AB_RED}),
+        // === 20 NEW BALANCED WEAPONS (ID 20..39 — Mahoraga 0..19 untouched) ===
+        new WeaponDef(20, "Vampire Fang", "Blood Drain 35%", CAT_ANIME,
+            19f, 94f, 520f, 4.2f, 0xFF991B1B, 0xFFFF1744, new int[]{AB_RED, AB_PURPLE}),
+        new WeaponDef(21, "Crimson Halberd", "Sky Cleave", CAT_MELEE,
+            24f, 116f, 700f, 4.3f, 0xFFCBD5E1, 0xFFEF4444, new int[]{AB_RED, AB_PURPLE}),
+        new WeaponDef(22, "Dual Sai", "Twin Deflect", CAT_MELEE,
+            17f, 82f, 500f, 3.4f, 0xFFE2E8F0, 0xFF10B981, new int[]{AB_GREEN, AB_BLUE}),
+        new WeaponDef(23, "Dragon Spear", "Flame Thrust", CAT_MELEE,
+            21f, 118f, 620f, 4.0f, 0xFFF59E0B, 0xFFF97316, new int[]{AB_RED, AB_PURPLE}),
+        new WeaponDef(24, "Saw Cleaver", "Rending Lunge", CAT_MELEE,
+            23f, 96f, 640f, 4.1f, 0xFF78716C, 0xFFF97316, new int[]{AB_RED, AB_GREEN}),
+        new WeaponDef(25, "Morning Star", "Crushing Flail", CAT_MELEE,
+            26f, 102f, 800f, 4.6f, 0xFF475569, 0xFFF59E0B, new int[]{AB_PURPLE, AB_RED}),
+        new WeaponDef(26, "Shuriken Fan", "3-Way Gale", CAT_MELEE,
+            16f, 86f, 510f, 3.7f, 0xFF312E81, 0xFF38BDF8, new int[]{AB_BLUE, AB_GREEN}),
+        new WeaponDef(27, "Bone Club", "Primal Quake", CAT_MELEE,
+            27f, 92f, 840f, 4.7f, 0xFFFEF3C7, 0xFFFDE047, new int[]{AB_RED, AB_PURPLE}),
+        new WeaponDef(28, "Plasma Katana", "Ion Blink", CAT_MELEE,
+            20f, 96f, 540f, 3.9f, 0xFF1E293B, 0xFF22D3EE, new int[]{AB_BLUE, AB_PURPLE}),
+        new WeaponDef(29, "War Trident", "Tidal Wave", CAT_MELEE,
+            22f, 114f, 680f, 4.3f, 0xFF0E7490, 0xFF67E8F9, new int[]{AB_BLUE, AB_GREEN}),
+        new WeaponDef(30, "Phoenix Bow", "Solar Arrow", CAT_ANIME,
+            18f, 84f, 560f, 3.6f, 0xFFEA580C, 0xFFFACC15, new int[]{AB_RED, AB_BLUE}),
+        new WeaponDef(31, "Railgun MK-II", "Hyper Rail", CAT_ANIME,
+            23f, 88f, 740f, 4.9f, 0xFF1D4ED8, 0xFF38BDF8, new int[]{AB_BLUE, AB_RED}),
+        new WeaponDef(32, "Frost Chakram", "Cryo Orbit", CAT_ANIME,
+            18f, 88f, 520f, 4.1f, 0xFF7DD3FC, 0xFFE0F2FE, new int[]{AB_BLUE, AB_PURPLE}),
+        new WeaponDef(33, "Venom Blowgun", "Toxic Dart", CAT_ANIME,
+            16f, 90f, 480f, 3.5f, 0xFF14532D, 0xFF22C55E, new int[]{AB_GREEN, AB_PURPLE}),
+        new WeaponDef(34, "Meteor Staff", "Starfall", CAT_ANIME,
+            22f, 104f, 700f, 4.8f, 0xFF581C87, 0xFFF97316, new int[]{AB_PURPLE, AB_RED}),
+        new WeaponDef(35, "Soul Lantern", "Wisp Tether", CAT_ANIME,
+            17f, 86f, 540f, 4.2f, 0xFF134E4A, 0xFF2DD4BF, new int[]{AB_PURPLE, AB_BLUE}),
+        new WeaponDef(36, "Cyber Saw-Sword", "Overdrive Rev", CAT_ANIME,
+            24f, 100f, 660f, 4.2f, 0xFF27272A, 0xFF84CC16, new int[]{AB_GREEN, AB_RED}),
+        new WeaponDef(37, "Tesla Coil Rod", "Arc Surge", CAT_ANIME,
+            19f, 106f, 560f, 4.3f, 0xFFD97706, 0xFF38BDF8, new int[]{AB_BLUE, AB_GREEN}),
+        new WeaponDef(38, "Frying Pan", "CLANG! Crit", CAT_ANIME,
+            25f, 80f, 860f, 4.1f, 0xFF334155, 0xFFFACC15, new int[]{AB_RED, AB_BLUE}),
+        new WeaponDef(39, "Rubber Chicken", "Sonic Honk", CAT_ANIME,
+            16f, 86f, 760f, 3.6f, 0xFFFDE047, 0xFFEF4444, new int[]{AB_GREEN, AB_RED}),
+        new WeaponDef(40, "Sword of Extermination", "Positive Cleave", CAT_ANIME,
+            16f, 76f, 560f, 3.8f, 0xFFF1F5F9, 0xFFFFD54F, new int[]{AB_RED, AB_PURPLE})
     };
 
     public static WeaponDef get(int id) {

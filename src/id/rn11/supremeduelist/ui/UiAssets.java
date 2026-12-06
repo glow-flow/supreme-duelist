@@ -12,11 +12,11 @@ import id.rn11.supremeduelist.R;
  * Gracefully degrades to null if any asset is absent.
  */
 public final class UiAssets {
-    public Bitmap bgSplash;
-    public Bitmap thumbZombie;
-    public Bitmap thumbDouble;
-    public Bitmap thumbSoccer;
-    private boolean loaded = false;
+    public volatile Bitmap bgSplash;
+    public volatile Bitmap thumbZombie;
+    public volatile Bitmap thumbDouble;
+    public volatile Bitmap thumbSoccer;
+    private volatile boolean loaded = false;
 
     public synchronized void load(Context ctx) {
         if (loaded || ctx == null) return;
@@ -33,6 +33,10 @@ public final class UiAssets {
     }
 
     public boolean isLoaded() { return loaded; }
+
+    public synchronized void recycleSplash() {
+        bgSplash = safeRecycle(bgSplash);
+    }
 
     public synchronized void recycle() {
         bgSplash = safeRecycle(bgSplash);

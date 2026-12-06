@@ -57,7 +57,46 @@ public final class LoadoutRenderer {
                                    int selectedMode, int leftTabSlot, int rightTabSlot,
                                    Bitmap thumbZombie, Bitmap thumbDouble, Bitmap thumbSoccer,
                                    UiPrimitives.BtnSink sink, int pressedBtnId) {
-        UiPrimitives.drawSteelBackground(c, p, w, h, false);
+        // Studio Grade v3 Split Cyan-vs-Crimson Versus Setup Backdrop
+        Bitmap vsBg = SpriteBank.getVersusSetupBg();
+        if (vsBg != null && !vsBg.isRecycled() && vsBg.getWidth() > 0) {
+            int bw = vsBg.getWidth(), bh = vsBg.getHeight();
+            float sc = Math.max((float) w / bw, (float) h / bh);
+            int cw = (int) (w / sc), ch = (int) (h / sc);
+            int sx = (bw - cw) / 2, sy = (bh - ch) / 2;
+            S_SRC.set(sx, sy, sx + cw, sy + ch);
+            tmp.set(0f, 0f, w, h);
+            p.setFilterBitmap(true);
+            p.setAlpha(255);
+            c.drawBitmap(vsBg, S_SRC, tmp, p);
+        } else {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF0B1220);
+            c.drawRect(0f, 0f, w, h, p);
+            p.setColor(0x2800D4FF);
+            c.drawCircle(w * 0.24f, h * 0.48f, h * 0.44f, p);
+            p.setColor(0x28EF4444);
+            c.drawCircle(w * 0.76f, h * 0.48f, h * 0.44f, p);
+            p.setColor(0xFF101829);
+            c.drawRect(0f, h * 0.72f, w, h, p);
+        }
+
+        // Center Hexagonal VS Emblem between left & right fighters
+        {
+            float vsX = w * 0.50f, vsY = h * 0.51f, vsR = h * 0.068f;
+            path.reset();
+            for (int k = 0; k < 6; k++) {
+                double a = Math.toRadians(-90.0 + k * 60.0);
+                float hx = vsX + (float) Math.cos(a) * vsR;
+                float hy = vsY + (float) Math.sin(a) * vsR;
+                if (k == 0) path.moveTo(hx, hy); else path.lineTo(hx, hy);
+            }
+            path.close();
+            p.setStyle(Paint.Style.FILL); p.setColor(0xE60B1220); c.drawPath(path, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4f); p.setColor(0xFFF59E0B); c.drawPath(path, p);
+            UiPrimitives.drawOutlinedText(c, p, "VS", vsX, vsY + vsR * 0.34f,
+                h * 0.044f, 0xFFFACC15, 0xFF080E18, 5f, Paint.Align.CENTER);
+        }
 
         // Top-Left Home Icon & Top-Right Gear Icon
         float homeCx = w * 0.046f, homeCy = h * 0.075f, iconR = h * 0.044f;
@@ -83,24 +122,39 @@ public final class LoadoutRenderer {
         if (selectedMode != GameWorld.MODE_SURVIVAL || !world.fighters[1].isCpu) {
             drawLoadoutSide(c, p, path, tmp, w, h, animTime, world, selectedMode, false, rSlot, multi34, sink, pressedBtnId);
         } else {
-            // Solo Survival right side "None (Tap 2P)" matching Screenshot #6
-            float hx = w * 0.655f, hw = w * 0.19f;
+            // Solo Survival right side: centered "None (Tap 2P)" header + dashed "+ 2P CO-OP" card
+            float cxR = w * 0.745f, hw = w * 0.21f;
+            float hx = cxR - hw * 0.5f;
             int roleId = ID_P_BASE + 20 + ACT_ROLE;
-            sink.add(roleId, hx, h * 0.050f, hx + hw, h * 0.125f);
+            boolean pr = (pressedBtnId == roleId);
+            sink.add(roleId, hx, h * 0.048f, hx + hw, h * 0.74f);
+            c.save();
+            if (pr) c.scale(0.95f, 0.95f, cxR, h * 0.40f);
             p.setStyle(Paint.Style.FILL); p.setColor(0xFF0A2244);
-            tmp.set(hx, h * 0.050f, hx + hw, h * 0.125f);
+            tmp.set(hx, h * 0.048f, hx + hw, h * 0.122f);
             c.drawRoundRect(tmp, 10f, 10f, p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.4f); p.setColor(0xFF38BDF8);
             c.drawRoundRect(tmp, 10f, 10f, p);
-            UiPrimitives.drawOutlinedText(c, p, "None (Tap 2P)", hx + hw * 0.5f, h * 0.098f,
-                h * 0.030f, 0xFF60A5FA, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
+            UiPrimitives.drawOutlinedText(c, p, "None (Tap 2P)", cxR, h * 0.096f,
+                h * 0.029f, 0xFF60A5FA, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
+
+            // Co-op Join Card
+            p.setStyle(Paint.Style.FILL); p.setColor(0x550A2042);
+            tmp.set(hx, h * 0.24f, hx + hw, h * 0.74f);
+            c.drawRoundRect(tmp, 18f, 18f, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3f); p.setColor(0x8838BDF8);
+            c.drawRoundRect(tmp, 18f, 18f, p);
+            UiPrimitives.drawOutlinedText(c, p, "+", cxR, h * 0.47f, h * 0.12f, 0xFF38BDF8, UiTheme.INK_DARK, 6f, Paint.Align.CENTER);
+            UiPrimitives.drawOutlinedText(c, p, "2P CO-OP", cxR, h * 0.57f, h * 0.036f, 0xFFFFFFFF, UiTheme.INK_DARK, 4f, Paint.Align.CENTER);
+            UiPrimitives.drawOutlinedText(c, p, "Tap to Join", cxR, h * 0.635f, h * 0.024f, 0xFF93C5FD, UiTheme.INK_DARK, 3f, Paint.Align.CENTER);
+            c.restore();
         }
 
         // === CENTER WHITE-BORDERED MAP / MODE PREVIEW BOX ===
-        float boxW = w * 0.220f;
-        float boxH = h * 0.365f;
+        float boxW = w * 0.215f;
+        float boxH = h * 0.255f;
         float boxX = (w - boxW) * 0.5f;
-        float boxY = h * 0.048f;
+        float boxY = h * 0.032f;
 
         // Drop shadow
         p.setStyle(Paint.Style.FILL);
@@ -124,44 +178,48 @@ public final class LoadoutRenderer {
         c.clipPath(S_CLIP);
 
         String mapLabel;
+        float capH = boxH * 0.21f;
+        int safeArena = Math.max(0, Math.min(ArenaDef.NAMES.length - 1, world.arenaId));
         if (selectedMode == GameWorld.MODE_SURVIVAL) {
-            mapLabel = "Zombie Mode";
-            drawThumbOrFallback(c, p, thumbZombie, S_INNER, 0xFF1A1026);
-        } else if (selectedMode == GameWorld.MODE_DOUBLE_TROUBLE) {
-            mapLabel = "Double Trouble";
-            drawThumbOrFallback(c, p, thumbDouble, S_INNER, 0xFF1E293B);
+            mapLabel = "Closed Arena";
+            drawSurvivalClosedMiniature(c, p, S_INNER, capH);
         } else if (selectedMode == GameWorld.MODE_SOCCER) {
             mapLabel = "Soccer";
             drawThumbOrFallback(c, p, thumbSoccer, S_INNER, 0xFF14532D);
         } else {
-            mapLabel = ArenaDef.NAMES[world.arenaId];
-            drawArenaMiniature(c, p, S_INNER, world.arenaId, animTime);
+            mapLabel = (selectedMode == GameWorld.MODE_DOUBLE_TROUBLE)
+                ? ("2v2 • " + ArenaDef.NAMES[safeArena])
+                : ArenaDef.NAMES[safeArena];
+            drawArenaMiniature(c, p, S_INNER, capH, safeArena, animTime);
         }
 
         // Bottom caption strip inside map box
-        float capH = boxH * 0.21f;
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xDD0A1E3A);
         c.drawRect(S_INNER.left, S_INNER.bottom - capH, S_INNER.right, S_INNER.bottom, p);
         p.setColor(0x55FFFFFF);
         c.drawRect(S_INNER.left, S_INNER.bottom - capH, S_INNER.right, S_INNER.bottom - capH + 1.5f, p);
+        float mapSz = h * 0.028f;
+        p.setTextSize(mapSz);
+        float mw = p.measureText(mapLabel);
+        if (mw > S_INNER.width() * 0.90f && mw > 1f) mapSz *= (S_INNER.width() * 0.90f) / mw;
         UiPrimitives.drawOutlinedText(c, p, mapLabel, w * 0.5f, S_INNER.bottom - capH * 0.28f,
-            h * 0.029f, 0xFFFFFFFF, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
+            mapSz, 0xFFFFFFFF, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
         c.restore();
 
-        // Orange triangle arrows for arena selection (1P/2P/3P/4P)
+        // Orange triangle arrows OUTSIDE map box so they never cover arena platforms
         if (selectedMode != GameWorld.MODE_SOCCER && selectedMode != GameWorld.MODE_SURVIVAL) {
-            float ay = boxY + boxH * 0.44f;
-            float arrSz = boxH * 0.095f;
-            sink.add(ID_MAP_PREV, boxX - 18f, boxY + boxH * 0.18f, boxX + boxW * 0.28f, boxY + boxH * 0.72f);
-            sink.add(ID_MAP_NEXT, boxX + boxW * 0.72f, boxY + boxH * 0.18f, boxX + boxW + 18f, boxY + boxH * 0.72f);
+            float ay = boxY + boxH * 0.46f;
+            float arrSz = boxH * 0.105f;
+            sink.add(ID_MAP_PREV, boxX - 42f, boxY + boxH * 0.18f, boxX + 8f, boxY + boxH * 0.74f);
+            sink.add(ID_MAP_NEXT, boxX + boxW - 8f, boxY + boxH * 0.18f, boxX + boxW + 42f, boxY + boxH * 0.74f);
 
-            drawOrangeArrow(c, p, path, boxX + 14f, ay, arrSz, true, pressedBtnId == ID_MAP_PREV);
-            drawOrangeArrow(c, p, path, boxX + boxW - 14f, ay, arrSz, false, pressedBtnId == ID_MAP_NEXT);
+            drawOrangeArrow(c, p, path, boxX - 24f, ay, arrSz, true, pressedBtnId == ID_MAP_PREV);
+            drawOrangeArrow(c, p, path, boxX + boxW + 24f, ay, arrSz, false, pressedBtnId == ID_MAP_NEXT);
         }
 
-        // Below Map Box: Team | FFA toggle for 3P/4P (Screenshot #7) or Best Wave for Survival (Screenshot #6)
-        if (multi34) {
+        // Below Map Box: Team | FFA toggle for 3P/4P only (Double Trouble is always 2v2!)
+        if (multi34 && selectedMode != GameWorld.MODE_DOUBLE_TROUBLE) {
             float iconY = boxY + boxH + h * 0.068f;
             drawMiniTeamIcons(c, p, w * 0.5f, iconY, h * 0.048f, world.team2v2);
 
@@ -190,17 +248,64 @@ public final class LoadoutRenderer {
                 w * 0.5f, by + h * 0.068f, h * 0.026f, UiTheme.ACCENT_GOLD, UiTheme.INK_DARK, 3f, Paint.Align.CENTER);
         }
 
+        // Active Battle Mode reminder pill above GO!
+        if (settings.battleMode != Settings.BM_CLASSIC) {
+            float rpW = w * 0.19f, rpH = h * 0.046f;
+            float rpL = (w - rpW) * 0.5f, rpT = h * 0.742f;
+            p.setStyle(Paint.Style.FILL); p.setColor(0xEE0A2042);
+            tmp.set(rpL, rpT, rpL + rpW, rpT + rpH); c.drawRoundRect(tmp, rpH * 0.5f, rpH * 0.5f, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f); p.setColor(UiTheme.ACCENT_GOLD);
+            c.drawRoundRect(tmp, rpH * 0.5f, rpH * 0.5f, p);
+            UiPrimitives.drawOutlinedText(c, p, "RULE: " + Settings.BATTLE_MODE_NAMES[settings.battleMode],
+                w * 0.5f, rpT + rpH * 0.70f, h * 0.020f, UiTheme.ACCENT_GOLD, UiTheme.INK_DARK, 2.5f, Paint.Align.CENTER);
+        }
+
         // === BOTTOM CENTER: ICONIC GLOSSY GOLDEN-YELLOW "GO!" BUTTON ===
-        float pulse = 1.0f + 0.022f * (float) Math.sin(animTime * 4.5f);
-        float goW = w * 0.165f;
-        float goH = h * 0.132f;
+        float pulse = 1.0f + 0.032f * (float) Math.sin(animTime * 4.8f);
+        float goW = w * 0.192f;
+        float goH = h * 0.142f;
         float goX = (w - goW) * 0.5f;
-        float goY = h * 0.812f;
+        float goY = h * 0.802f;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x38FFD43B);
+        tmp.set(goX - 7f, goY - 5f, goX + goW + 7f, goY + goH + 7f);
+        c.drawRoundRect(tmp, 18f, 18f, p);
         sink.add(ID_PLAY, goX, goY, goX + goW, goY + goH);
         float goScale = (pressedBtnId == ID_PLAY) ? 0.92f : pulse;
         UiPrimitives.drawCenteredBevelButton(c, p, tmp, goX, goY, goX + goW, goY + goH,
             "GO!", UiTheme.BTN_GOLD_TOP, UiTheme.BTN_GOLD_HI, UiTheme.BTN_GOLD_DARK,
-            0xFFFFFFFF, h * 0.068f, goScale);
+            0xFFFFFFFF, h * 0.072f, goScale);
+    }
+
+    private static void drawSurvivalClosedMiniature(Canvas c, Paint p, RectF dst, float capH) {
+        float w = dst.width(), h = dst.height() - capH;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF1A091E);
+        c.drawRect(dst.left, dst.top, dst.right, dst.bottom, p);
+        // Bloodmoon glow
+        p.setColor(0x66DC2626);
+        c.drawCircle(dst.left + w * 0.5f, dst.top + h * 0.42f, h * 0.30f, p);
+        p.setColor(0x99EF4444);
+        c.drawCircle(dst.left + w * 0.5f, dst.top + h * 0.42f, h * 0.20f, p);
+        // Sealed perimeter walls, ceiling & solid ground floor
+        float wt = Math.max(4f, w * 0.032f);
+        p.setColor(0xFF1E293B);
+        c.drawRect(dst.left, dst.top, dst.right, dst.top + wt, p);
+        c.drawRect(dst.left, dst.top, dst.left + wt, dst.top + h, p);
+        c.drawRect(dst.right - wt, dst.top, dst.right, dst.top + h, p);
+        c.drawRect(dst.left, dst.top + h - wt * 1.4f, dst.right, dst.top + h, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f); p.setColor(0xFFA855F7);
+        c.drawRect(dst.left + wt * 0.5f, dst.top + wt * 0.5f, dst.right - wt * 0.5f, dst.top + h - wt * 0.5f, p);
+        // Wide multi-tier tactical platforms
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFF475569);
+        c.drawRect(dst.left + w * 0.10f, dst.top + h * 0.72f, dst.left + w * 0.32f, dst.top + h * 0.76f, p);
+        c.drawRect(dst.left + w * 0.68f, dst.top + h * 0.72f, dst.left + w * 0.90f, dst.top + h * 0.76f, p);
+        c.drawRect(dst.left + w * 0.36f, dst.top + h * 0.52f, dst.left + w * 0.64f, dst.top + h * 0.56f, p);
+        // "NO LAVA • SEALED" top badge
+        p.setColor(0xCC064E3B);
+        c.drawRoundRect(dst.left + 8f, dst.top + 8f, dst.right - 8f, dst.top + 28f, 6f, 6f, p);
+        UiPrimitives.drawOutlinedText(c, p, "NO LAVA • SEALED 3200", dst.centerX(), dst.top + 23f,
+            13f, 0xFF4ADE80, UiTheme.INK_DARK, 2f, Paint.Align.CENTER);
     }
 
     private static void drawThumbOrFallback(Canvas c, Paint p, Bitmap bmp, RectF dst, int fallbackCol) {
@@ -227,13 +332,13 @@ public final class LoadoutRenderer {
     }
 
     /** Procedural 2D cartoon miniature of the real selected ArenaDef (platforms, hazard, saws, portals!) */
-    private static void drawArenaMiniature(Canvas c, Paint p, RectF dst, int arenaId, float animTime) {
+    private static void drawArenaMiniature(Canvas c, Paint p, RectF dst, float capH, int arenaId, float animTime) {
         if (sCachedArena == null || sCachedArenaId != arenaId) {
             sCachedArena = ArenaDef.create(arenaId);
             sCachedArenaId = arenaId;
         }
         ArenaDef a = sCachedArena;
-        float l = dst.left, t = dst.top, w = dst.width(), h = dst.height();
+        float l = dst.left, t = dst.top, w = dst.width(), h = Math.max(40f, dst.height() - capH);
         float sx = w / ArenaDef.WORLD_W;
         float sy = h / ArenaDef.WORLD_H;
 
@@ -244,7 +349,7 @@ public final class LoadoutRenderer {
         p.setColor(a.bgBottom);
         c.drawRect(l, t + h * 0.55f, l + w, t + h, p);
 
-        // Hazard pool at bottom
+        // Hazard pool at bottom (visible ABOVE caption strip!)
         int hazCol = (a.hazardType == ArenaDef.HAZ_LAVA) ? 0xFFFF5722
             : (a.hazardType == ArenaDef.HAZ_ACID ? 0xFF22C55E
             : (a.hazardType == ArenaDef.HAZ_WATER ? 0xFF0EA5E9 : 0xFF090D16));
@@ -288,6 +393,20 @@ public final class LoadoutRenderer {
             p.setColor(0xFFFF8C00);
             c.drawCircle(l + a.portalBx * sx, t + a.portalBy * sy, 7f, p);
         }
+
+        // Top-left map index badge & Top-right hazard badge
+        p.setStyle(Paint.Style.FILL); p.setColor(0xBB081B36);
+        c.drawRoundRect(l + 6f, t + 6f, l + 54f, t + 26f, 6f, 6f, p);
+        UiPrimitives.drawOutlinedText(c, p, (arenaId + 1) + "/" + ArenaDef.NAMES.length, l + 30f, t + 21f,
+            13f, 0xFFE2E8F0, UiTheme.INK_DARK, 2f, Paint.Align.CENTER);
+
+        String hazTxt = (a.hazardType == ArenaDef.HAZ_LAVA) ? "LAVA"
+            : (a.hazardType == ArenaDef.HAZ_ACID ? "ACID"
+            : (a.hazardType == ArenaDef.HAZ_WATER ? "WATER" : "VOID"));
+        p.setStyle(Paint.Style.FILL); p.setColor(0xCC081B36);
+        c.drawRoundRect(l + w - 62f, t + 6f, l + w - 6f, t + 26f, 6f, 6f, p);
+        UiPrimitives.drawOutlinedText(c, p, hazTxt, l + w - 34f, t + 21f,
+            12.5f, hazCol == 0xFF090D16 ? 0xFF94A3B8 : hazCol, UiTheme.INK_DARK, 2f, Paint.Align.CENTER);
     }
 
     private static void drawOrangeArrow(Canvas c, Paint p, Path path, float tipX, float cy,
@@ -375,8 +494,9 @@ public final class LoadoutRenderer {
             int aiIdx = Math.max(0, Math.min(Settings.AI_NAMES.length - 1, f.aiLevel));
             boolean isMhrg = (slot != 0 && selectedMode == GameWorld.MODE_1P && f.aiLevel == Settings.AI_MAHORAGA);
             String rLbl = (slot == 0) ? "Player"
-                : (selectedMode == GameWorld.MODE_2P || selectedMode == GameWorld.MODE_SOCCER ? "Player"
-                : (selectedMode == GameWorld.MODE_SURVIVAL ? "P2 Co-op" : "CPU-" + Settings.AI_NAMES[aiIdx]));
+                : (selectedMode == GameWorld.MODE_2P ? "Player"
+                : (selectedMode == GameWorld.MODE_SOCCER ? (f.isCpu ? "CPU-" + Settings.AI_NAMES[aiIdx] : "Player")
+                : (selectedMode == GameWorld.MODE_SURVIVAL ? "P2 Co-op" : "CPU-" + Settings.AI_NAMES[aiIdx])));
             int roleId = baseId + ACT_ROLE;
             sink.add(roleId, hdrX, h * 0.046f, hdrX + hdrW, h * 0.120f);
             p.setStyle(Paint.Style.FILL); p.setColor(isMhrg ? 0xFF2B0A18 : 0xFF0A2244);
@@ -405,17 +525,45 @@ public final class LoadoutRenderer {
         c.drawOval(cx - h * 0.11f, h * 0.775f, cx + h * 0.11f, h * 0.815f, p);
         drawBigPreviewStickman(c, p, path, f, cx, h * 0.50f, h * 0.00215f, left ? 1f : -1f, animTime);
 
-        // Bottom Dark-Navy Weapon Name Pill + Illustrated 3D White Cartoon Dice (Screenshot #4)
+        // Bottom Dark-Navy Weapon Name Pill (tappable -> opens Weapon Picker!) + 3D Dice
         float botY = h * 0.855f;
         float botH = h * 0.078f;
+        int wpnPillId = baseId + ACT_WEAPON;
+        sink.add(wpnPillId, hdrX, botY, hdrX + hdrW * 0.78f, botY + botH);
+        c.save();
+        if (pressedBtnId == wpnPillId) c.scale(0.95f, 0.95f, hdrX + hdrW * 0.39f, botY + botH * 0.5f);
         p.setStyle(Paint.Style.FILL); p.setColor(0xFF0A2244);
         tmp.set(hdrX, botY, hdrX + hdrW * 0.78f, botY + botH);
         c.drawRoundRect(tmp, 10f, 10f, p);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(0xFF2D6CA8);
         c.drawRoundRect(tmp, 10f, 10f, p);
-        UiPrimitives.drawOutlinedText(c, p, WeaponDef.get(f.weaponId).name,
-            hdrX + hdrW * 0.39f, botY + botH * 0.66f, h * 0.027f,
+        String wName = WeaponDef.get(f.weaponId).name;
+        float wSz = h * 0.026f;
+        p.setTextSize(wSz);
+        float wTw = p.measureText(wName);
+        if (wTw > hdrW * 0.70f && wTw > 1f) wSz *= (hdrW * 0.70f) / wTw;
+        UiPrimitives.drawOutlinedText(c, p, wName,
+            hdrX + hdrW * 0.39f, botY + botH * 0.66f, wSz,
             0xFFFFFFFF, UiTheme.INK_DARK, 3f, Paint.Align.CENTER);
+        c.restore();
+
+        // Hero + Weapon Tag subtitle + Visible Hat Passive below weapon pill
+        CharacterDef cDef = CharacterDef.get(f.charId);
+        String subInfo = cDef.name + " • " + WeaponDef.get(f.weaponId).tag;
+        float subSz = h * 0.018f;
+        p.setTextSize(subSz);
+        float subW = p.measureText(subInfo);
+        if (subW > hdrW * 0.96f && subW > 1f) subSz *= (hdrW * 0.96f) / subW;
+        UiPrimitives.drawOutlinedText(c, p, subInfo, hdrX + hdrW * 0.45f, botY + botH + h * 0.025f,
+            subSz, 0xFF93C5FD, UiTheme.INK_DARK, 2.5f, Paint.Align.CENTER);
+
+        String pasInfo = "PASSIVE: " + cDef.passiveDesc;
+        float pasSz = h * 0.0165f;
+        p.setTextSize(pasSz);
+        float pasW = p.measureText(pasInfo);
+        if (pasW > hdrW * 0.98f && pasW > 1f) pasSz *= (hdrW * 0.98f) / pasW;
+        UiPrimitives.drawOutlinedText(c, p, pasInfo, hdrX + hdrW * 0.45f, botY + botH + h * 0.049f,
+            pasSz, 0xFF86EFAC, UiTheme.INK_DARK, 2.2f, Paint.Align.CENTER);
 
         // Crisp 3D White Die Randomizer Button
         int randId = baseId + ACT_RANDOM;
@@ -428,14 +576,14 @@ public final class LoadoutRenderer {
         UiPrimitives.drawDiceIcon(c, p, tmp, dieCx, dieCy, dieSz);
         c.restore();
 
-        // === OUTER EDGE FLOATING ILLUSTRATED ICON STRIP (weapon / head / color 1 / color 2) ===
+        // === OUTER EDGE FLOATING ILLUSTRATED ICON STRIP (weapon / head / color 1 / mix style) ===
         float ix = left ? w * 0.056f : w * 0.944f;
         float iy = h * 0.235f;
         float stepY = h * 0.175f;
         float hitR = h * 0.072f;
         float iconSz = h * 0.095f;
 
-        String[] labels = { "weapon", "head", "color 1", "color 2" };
+        String[] labels = { "weapon", "head", "color 1", "mix style" };
         int[] acts = { ACT_WEAPON, ACT_SKIN, ACT_COLOR, ACT_MIX };
         int[] cols = { f.color, f.color, f.color, CharacterDef.get(f.capeId).capeColor };
 
@@ -445,9 +593,13 @@ public final class LoadoutRenderer {
             sink.add(id, ix - hitR, cy - hitR, ix + hitR, cy + hitR);
             c.save();
             if (pressedBtnId == id) c.scale(0.88f, 0.88f, ix, cy);
+            p.setStyle(Paint.Style.FILL); p.setColor(0xAA081B36);
+            c.drawCircle(ix, cy - h * 0.008f, iconSz * 0.56f, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f); p.setColor(0x55FFFFFF);
+            c.drawCircle(ix, cy - h * 0.008f, iconSz * 0.56f, p);
             UiPrimitives.drawStripIcon(c, p, path, tmp, ix, cy - h * 0.008f, iconSz, k, cols[k]);
-            UiPrimitives.drawOutlinedText(c, p, labels[k], ix, cy + hitR * 0.86f,
-                h * 0.023f, 0xFFFFFFFF, UiTheme.INK_DARK, 3.2f, Paint.Align.CENTER);
+            UiPrimitives.drawOutlinedText(c, p, labels[k], ix, cy + hitR * 0.88f,
+                h * 0.022f, 0xFFFFFFFF, UiTheme.INK_DARK, 3.2f, Paint.Align.CENTER);
             c.restore();
         }
     }
@@ -482,7 +634,7 @@ public final class LoadoutRenderer {
             c.drawLine(cx, cy - 34f * sc + bob, cx + dir * 56f * sc, cy + 14f * sc + bob, p);
         }
 
-        // Crisp Hero Head (Mahoraga Helm + compact 2D side-view Dharma Wheel above head!)
+        // Crisp Hero Head: Always prefer crisp non-AI WebP Helmet Sprite (all 36 hats + Mahoraga!)
         float headR = 34f * sc;
         float headY = cy - 88f * sc + bob;
         if (f.isCpu && f.aiLevel == Settings.AI_MAHORAGA) {
@@ -496,16 +648,29 @@ public final class LoadoutRenderer {
             }
             SpriteBank.drawDharmaWheel(c, p, cx, headY - headR * 1.92f,
                 headR * 2.75f, (animTime * 28f) % 360f, 0.85f);
+        } else if (SpriteBank.getHelmet(f.headId) != null) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(UiTheme.INK_DARK);
+            c.drawCircle(cx, headY, headR + 5f * sc, p);
+            p.setColor(f.color);
+            c.drawCircle(cx, headY, headR, p);
+            SpriteBank.drawHelmetSprite(c, p, f.headId, cx, headY, headR, dir);
         } else {
             CharacterDef.drawHead(c, p, path, f.headId, cx, headY, headR,
                 dir, 0.5f, animTime, f.color);
         }
 
-        // Equipped Weapon with thick cartoon ink outlines
+        // Equipped Weapon: Always prefer crisp 4-state WebP Weapon Sprite (all 40 weapons!) with harmonic sway
         WeaponDef wd = WeaponDef.get(f.weaponId);
-        WeaponDef.drawWeapon(c, p, wd,
-            cx + dir * 56f * sc, cy + 14f * sc + bob,
-            cx + dir * 134f * sc, cy - 44f * sc + bob,
-            sc * 1.15f, false, wd.accentColor);
+        float hx = cx + dir * 56f * sc;
+        float hy = cy + 14f * sc + bob;
+        float sway = (float) Math.sin(animTime * 2.6f + f.slot) * 0.105f; // +-6 deg harmonic wrist sway
+        float aimRad = (dir > 0f ? -0.64f : (float) Math.PI + 0.64f) + sway * dir;
+        float reachPx = wd.reach * sc * 1.18f;
+        if (!SpriteBank.drawWeaponSprite(c, p, f.weaponId, 0, hx, hy, aimRad, reachPx)) {
+            float tx = hx + (float) Math.cos(aimRad) * reachPx;
+            float ty = hy + (float) Math.sin(aimRad) * reachPx;
+            WeaponDef.drawWeapon(c, p, wd, hx, hy, tx, ty, sc * 1.15f, false, wd.accentColor);
+        }
     }
 }

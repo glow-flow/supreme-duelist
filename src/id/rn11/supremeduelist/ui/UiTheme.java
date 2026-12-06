@@ -78,6 +78,27 @@ public final class UiTheme {
     public static final int ACCENT_ORANGE   = 0xFFFF8F00;
     public static final int ACCENT_GREEN    = 0xFF22C55E;
 
+    // Corner HUD & Round-End Plate tokens
+    public static final int HUD_CORNER_BG        = 0xB80A2042;
+    public static final int HUD_CORNER_BG_ACTIVE = 0xEE143866;
+    public static final int HUD_CORNER_LOADOUT   = 0xEE1967B8;
+    public static final int HUD_CORNER_HOME      = 0xEED84315;
+    public static final int HUD_PILL_BG          = 0xCC081B36;
+    public static final int ROUND_PLATE_BG       = 0xF00C2444;
+    public static final int ROUND_PLATE_STAT_BG  = 0xCC07172E;
+
+    // Main Menu 10x polish tokens
+    public static final int HEADER_TRIM_CYAN = 0x662CE3FF;
+    public static final int HEADER_SHEEN     = 0x1AFFFFFF;
+    public static final int GLASS_SPECULAR   = 0x44FFFFFF;
+    public static final int GLASS_RIM        = 0x66FFFFFF;
+    public static final int PRESS_FLASH      = 0x2EFFFFFF;
+    public static final int BADGE_BG         = 0xFF0A2444;
+    public static final int BADGE_BORDER     = 0xFF2D6CA8;
+    public static final int SILHOUETTE_DARK  = 0xFF091E3A;
+    public static final int SILHOUETTE_RIM_L = 0x882CE3FF;
+    public static final int SILHOUETTE_RIM_R = 0x88FF8F00;
+
     // 12 Vibrant Stickman Colors for Color Picker Drawer
     public static final int[] STICK_COLORS = {
         0xFF00E5FF, // Cyan

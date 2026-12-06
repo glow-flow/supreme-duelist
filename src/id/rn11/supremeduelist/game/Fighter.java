@@ -91,6 +91,7 @@ public final class Fighter {
     public float parryTimer = 0f;     // Uno Reverse / Soul Parry window
     public float freezeTimer = 0f;
     public float stunTimer = 0f;
+    public float ccImmuneTimer = 0f;
     public float slipTimer = 0f;
     public float bleedTimer = 0f;
     public float hitFlash = 0f;
@@ -99,6 +100,7 @@ public final class Fighter {
     public float recoilTimer = 0f;
     public float portalCooldown = 0f;
     public float gojoInfinityCd = 0f;
+    public float vampireIcd = 0f;
     public float undyingTimer = 0f;
     public boolean undyingUsed = false;
     public float regenTimer = 0f;
@@ -120,6 +122,7 @@ public final class Fighter {
     public float aiTargetX = 0f, aiTargetY = 0f;
     public float mahoragaWheelDeg = 0f;
     public float mahoragaAdaptCharge = 0f;
+    public int bossPhase = 1;
 
     public int wins = 0;
     public int streak = 0;
@@ -152,6 +155,7 @@ public final class Fighter {
         this.parryTimer = 0f;
         this.freezeTimer = 0f;
         this.stunTimer = 0f;
+        this.ccImmuneTimer = 0f;
         this.slipTimer = 0f;
         this.bleedTimer = 0f;
         this.hitFlash = 0f;
@@ -160,6 +164,7 @@ public final class Fighter {
         this.recoilTimer = 0f;
         this.portalCooldown = 0f;
         this.gojoInfinityCd = 0f;
+        this.vampireIcd = 0f;
         this.undyingTimer = 0f;
         this.undyingUsed = false;
         this.regenTimer = 0f;
@@ -202,6 +207,11 @@ public final class Fighter {
     }
 
     public void updateRagdollPose(float dt, float timeSec, boolean bootsFight) {
+        if (!Float.isFinite(x)) x = 800f;
+        if (!Float.isFinite(y)) y = 450f;
+        if (!Float.isFinite(vx)) vx = 0f;
+        if (!Float.isFinite(vy)) vy = 0f;
+        if (!Float.isFinite(aimAngle)) aimAngle = 0f;
         float s = bodyScale;
         float crouch = bendingDown ? 18f * s : 0f;
         float limp = (stunTimer > 0f || !alive) ? 1f : 0f;
@@ -378,11 +388,40 @@ public final class Fighter {
         p.setColor(bodyDef.accentColor);
         c.drawLine(nx[N_NECK], ny[N_NECK] + 6f * s, nx[N_PELVIS], ny[N_PELVIS] - 4f * s, p);
 
-        // 4. Stickman Base Head + SpriteBank Non-AI Helmet (fallback to procedural CharacterDef)
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(drawColor);
-        c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR, p);
+        // 4. Stickman Base Head + Custom Boss Mahoraga Muscular Divine General Rig
         boolean isMahoraga = (isCpu && aiLevel == Settings.AI_MAHORAGA);
+        if (isMahoraga) {
+            // Divine General aura flames in Phase 2/3
+            if (bossPhase >= 2) {
+                float pulse = 1f + 0.12f * (float) Math.sin(timeSec * 12f);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(bossPhase >= 3 ? 0x44EF4444 : 0x33F59E0B);
+                c.drawCircle(nx[N_PELVIS], ny[N_PELVIS] - 18f * s, 68f * s * pulse, p);
+                p.setColor(bossPhase >= 3 ? 0x33FACC15 : 0x22EF4444);
+                c.drawCircle(nx[N_PELVIS], ny[N_PELVIS] - 24f * s, 50f * s * pulse, p);
+            }
+            // Studio-grade cel-shaded Mahoraga Boss Rig sprite (muscular torso + chest beads + dark hakama)
+            float tx = (nx[N_NECK] + nx[N_PELVIS]) * 0.5f;
+            float ty = (ny[N_NECK] + ny[N_PELVIS]) * 0.5f;
+            if (!SpriteBank.drawMahoragaBossRig(c, p, tx, ty, s, facing)) {
+                float tw = 26f * s;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFFF1F5F9);
+                c.drawOval(tx - tw, ny[N_NECK] - 4f * s, tx + tw, ny[N_PELVIS] + 4f * s, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(4.5f * s);
+                p.setColor(0xFF080E18);
+                c.drawOval(tx - tw, ny[N_NECK] - 4f * s, tx + tw, ny[N_PELVIS] + 4f * s, p);
+            }
+            // Head base
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFF1F5F9);
+            c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR, p);
+        } else {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(drawColor);
+            c.drawCircle(nx[N_HEAD], ny[N_HEAD], headR, p);
+        }
         if (isMahoraga) {
             if (!SpriteBank.drawMahoragaHelm(c, p, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
                 if (!SpriteBank.drawHelmetSprite(c, p, headId, nx[N_HEAD], ny[N_HEAD], headR, facing)) {
@@ -401,6 +440,15 @@ public final class Fighter {
 
         // 5. Pivot-Locked 4-State Weapon Sprite (Idle -> Charge -> Active Strike -> Recoil)
         if (!bootsFight) {
+            if (skillCharge >= 1f && !isZombie) {
+                float spPulse = 1f + 0.18f * (float) Math.sin(timeSec * 10f + slot);
+                int abCol = currentAbilityColor();
+                p.setStyle(Paint.Style.FILL);
+                p.setColor((abCol & 0x00FFFFFF) | 0x44000000);
+                c.drawCircle(nx[N_R_HAND], ny[N_R_HAND], 16f * s * spPulse, p);
+                p.setColor((abCol & 0x00FFFFFF) | 0xBB000000);
+                c.drawCircle(nx[N_R_HAND], ny[N_R_HAND], 7.5f * s * spPulse, p);
+            }
             WeaponDef wDef = WeaponDef.get(weaponId);
             int wFrame = 0;
             if (activeStrikeTimer > 0f || Math.abs(weaponAngVel) > 6.5f) wFrame = 2;

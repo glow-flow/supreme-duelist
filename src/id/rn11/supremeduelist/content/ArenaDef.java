@@ -14,11 +14,18 @@ public final class ArenaDef {
     public static final int PLAT_BOUNCE = 3;
     public static final int PLAT_CONVEYOR = 4;
     public static final int PLAT_GLASS = 5;
+    public static final int PLAT_WALL = 6;
 
     public static final int HAZ_LAVA = 0;
     public static final int HAZ_ACID = 1;
     public static final int HAZ_WATER = 2;
     public static final int HAZ_VOID = 3;
+    public static final int HAZ_NONE = 4;
+
+    public static final float[][] SURVIVAL_ZOMBIE_SPAWNS = {
+        {240f, 1180f}, {640f, 940f}, {1080f, 680f}, {1600f, 400f},
+        {2120f, 680f}, {2560f, 940f}, {2960f, 1180f}, {1600f, 1180f}
+    };
 
     public static final class Platform {
         public final float bx, by, w, h;
@@ -72,11 +79,26 @@ public final class ArenaDef {
     public final Platform[] platforms;
     public final Saw[] saws;
     public final float[][] spawns; // up to 4 spawns
+    public final float worldW;
+    public final float worldH;
+    public final boolean closedArena;
+    public final float wallThickness;
 
     private ArenaDef(int id, String name, int bgTop, int bgBottom, int platColor, int platBorder,
                      int hazardType, float baseHazardY, float gravityMul,
                      boolean hasPortals, float pAx, float pAy, float pBx, float pBy,
                      Platform[] platforms, Saw[] saws, float[][] spawns) {
+        this(id, name, bgTop, bgBottom, platColor, platBorder,
+             hazardType, baseHazardY, gravityMul,
+             hasPortals, pAx, pAy, pBx, pBy,
+             platforms, saws, spawns, WORLD_W, WORLD_H, false, 0f);
+    }
+
+    private ArenaDef(int id, String name, int bgTop, int bgBottom, int platColor, int platBorder,
+                     int hazardType, float baseHazardY, float gravityMul,
+                     boolean hasPortals, float pAx, float pAy, float pBx, float pBy,
+                     Platform[] platforms, Saw[] saws, float[][] spawns,
+                     float worldW, float worldH, boolean closedArena, float wallThickness) {
         this.id = id; this.name = name;
         this.bgTop = bgTop; this.bgBottom = bgBottom;
         this.platColor = platColor; this.platBorder = platBorder;
@@ -85,6 +107,16 @@ public final class ArenaDef {
         this.hasPortals = hasPortals;
         this.portalAx = pAx; this.portalAy = pAy; this.portalBx = pBx; this.portalBy = pBy;
         this.platforms = platforms; this.saws = saws; this.spawns = spawns;
+        this.worldW = worldW; this.worldH = worldH;
+        this.closedArena = closedArena; this.wallThickness = wallThickness;
+    }
+
+    public float minPlayX() { return closedArena ? wallThickness + 28f : 40f; }
+    public float maxPlayX() { return closedArena ? worldW - wallThickness - 28f : worldW - 40f; }
+    public float minPlayY() { return closedArena ? wallThickness + 62f : 55f; }
+    public float maxPlayY(float hazardY) {
+        if (closedArena) return worldH - 80f - 50f;
+        return Math.min(worldH - 40f, hazardY - 60f);
     }
 
     public static ArenaDef create(int id) {
@@ -197,25 +229,59 @@ public final class ArenaDef {
 
     public static ArenaDef createSoccer() {
         return new ArenaDef(100, "Soccer Stadium", 0xFF04140B, 0xFF0A2A18, 0xFF14532D, 0xFF4ADE80,
-            HAZ_VOID, 980f, 1f, false, 0,0,0,0,
+            HAZ_NONE, 980f, 1f, false, 0,0,0,0,
             new Platform[]{
-                new Platform(80, 740, 1440, 50, PLAT_NORMAL, 0,0,0),
-                new Platform(80, 120, 1440, 30, PLAT_NORMAL, 0,0,0), // ceiling
-                new Platform(80, 120, 34, 330, PLAT_NORMAL, 0,0,0), // left upper wall
-                new Platform(1486, 120, 34, 330, PLAT_NORMAL, 0,0,0) // right upper wall
+                new Platform(0, 740, 1600, 50, PLAT_NORMAL, 0,0,0),
+                new Platform(80, 120, 1440, 30, PLAT_WALL, 0,0,0), // solid ceiling
+                new Platform(80, 120, 34, 330, PLAT_WALL, 0,0,0),  // solid left upper wall
+                new Platform(1486, 120, 34, 330, PLAT_WALL, 0,0,0) // solid right upper wall
             }, new Saw[0],
             new float[][]{{430, 580}, {1170, 580}, {590, 580}, {1010, 580}});
     }
 
     public static ArenaDef createSurvival() {
-        return new ArenaDef(101, "Zombie Horde", 0xFF08040C, 0xFF1D0D26, 0xFF1E293B, 0xFFA855F7,
-            HAZ_LAVA, 815f, 1f, false, 0,0,0,0,
+        // Super-wide 3200x1400 CLOSED ARENA: solid floor, sealed left/right walls & ceiling, ZERO lava/kill-block!
+        return new ArenaDef(101, "Bloodmoon Citadel", 0xFF08040C, 0xFF1D0D26, 0xFF1E293B, 0xFFA855F7,
+            HAZ_NONE, 9999f, 1f, false, 0,0,0,0,
             new Platform[]{
-                new Platform(220, 650, 1160, 44, PLAT_NORMAL, 0,0,0),
-                new Platform(280, 455, 290, 26, PLAT_NORMAL, 0,0,0),
-                new Platform(1030, 455, 290, 26, PLAT_NORMAL, 0,0,0),
-                new Platform(640, 310, 320, 26, PLAT_NORMAL, 0,0,0)
+                // Sealed perimeter (solid floor, ceiling, left & right walls)
+                new Platform(0, 1320, 3200, 80, PLAT_NORMAL, 0,0,0), // full-width solid floor
+                new Platform(0, 0, 3200, 60, PLAT_WALL, 0,0,0),      // sealed ceiling
+                new Platform(0, 60, 60, 1260, PLAT_WALL, 0,0,0),     // sealed left wall
+                new Platform(3140, 60, 60, 1260, PLAT_WALL, 0,0,0),  // sealed right wall
+                // Tier 1 tactical platforms
+                new Platform(260, 1070, 420, 30, PLAT_NORMAL, 0,0,0),
+                new Platform(1020, 1050, 460, 30, PLAT_NORMAL, 0,0,0),
+                new Platform(1720, 1050, 460, 30, PLAT_NORMAL, 0,0,0),
+                new Platform(2520, 1070, 420, 30, PLAT_NORMAL, 0,0,0),
+                // Tier 2 mid platforms
+                new Platform(600, 810, 380, 28, PLAT_NORMAL, 0,0,0),
+                new Platform(1360, 770, 480, 28, PLAT_NORMAL, 0,0,0),
+                new Platform(2220, 810, 380, 28, PLAT_NORMAL, 0,0,0),
+                // Tier 3 high platforms
+                new Platform(920, 530, 360, 26, PLAT_NORMAL, 0,0,0),
+                new Platform(1920, 530, 360, 26, PLAT_NORMAL, 0,0,0),
+                // Tier 4 apex perch
+                new Platform(1420, 330, 360, 24, PLAT_NORMAL, 0,0,0)
             }, new Saw[0],
-            new float[][]{{680, 500}, {920, 500}, {360, 360}, {1240, 360}});
+            new float[][]{{1460, 1180}, {1740, 1180}, {1220, 1180}, {1980, 1180}},
+            3200f, 1400f, true, 60f);
+    }
+
+    public static ArenaDef createBossShibuya() {
+        // Exclusive Boss Arena: Shibuya Ruin (1600x900 CLOSED, ZERO lava / ZERO pit!)
+        return new ArenaDef(12, "Shibuya Ruin", 0xFF0A0614, 0xFF240B1F, 0xFF334155, 0xFF080E18,
+            HAZ_NONE, 9999f, 1f, false, 0,0,0,0,
+            new Platform[]{
+                new Platform(0, 830, 1600, 70, PLAT_NORMAL, 0,0,0),   // solid street floor
+                new Platform(0, 0, 1600, 40, PLAT_WALL, 0,0,0),       // sealed ceiling
+                new Platform(0, 40, 44, 790, PLAT_WALL, 0,0,0),       // sealed left wall
+                new Platform(1556, 40, 44, 790, PLAT_WALL, 0,0,0),    // sealed right wall
+                new Platform(340, 620, 920, 40, PLAT_NORMAL, 0,0,0),  // center main concrete
+                new Platform(110, 430, 390, 32, PLAT_NORMAL, 0,0,0),  // left high concrete
+                new Platform(1100, 430, 390, 32, PLAT_NORMAL, 0,0,0)  // right high concrete
+            }, new Saw[0],
+            new float[][]{{480, 520}, {1120, 520}, {320, 340}, {1280, 340}},
+            1600f, 900f, true, 44f);
     }
 }

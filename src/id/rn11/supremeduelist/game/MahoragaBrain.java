@@ -2,6 +2,8 @@ package id.rn11.supremeduelist.game;
 
 import android.content.Context;
 import android.content.res.AssetManager;
+import android.util.Log;
+import java.io.FileWriter;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -36,7 +38,7 @@ public final class MahoragaBrain {
     public static final int INPUT_DIM       = 80;         // 64 obs + 16 z_adapt
     public static final int HIDDEN_DIM      = 64;
     public static final int ACT_DIM         = 3;          // [mu_x, mu_y, logit_release]
-    public static final int NUM_WEAPONS     = 20;
+    public static final int NUM_WEAPONS     = 41;
     public static final int DELAY_TICKS     = 4;          // 66.7ms reaction floor @ 60Hz
     public static final int FRAME_SKIP      = 3;          // 20Hz AI decision rate @ 60Hz
     public static final float SIM_TICK_DT   = 1.0f / 60.0f;
@@ -56,10 +58,10 @@ public final class MahoragaBrain {
     // On-device RL hyperparameters (conservative & stable)
     private static final int   MAX_TRAJ     = 512;
     private static final float GAMMA        = 0.985f;
-    private static final float LR_LOSS      = 0.0018f;
-    private static final float LR_WIN       = 0.0006f;
+    private static final float LR_LOSS      = 0.00025f;
+    private static final float LR_WIN       = 0.00015f;
     private static final float GRAD_CLIP    = 0.5f;
-    private static final float EXPLORE_STD  = 0.08f;
+    private static final float EXPLORE_STD  = 0.02f;
     private static final float WEIGHT_CLAMP = 4.0f;
 
     // Exact WEAPONS[20] functional descriptors from sim_overdrive.c (lines 117-138)
@@ -83,7 +85,29 @@ public final class MahoragaBrain {
         0.5f, // 16 Magnet Claws
         0.0f, // 17 Uno Reverse
         0.0f, // 18 Nokia 3310
-        1.0f  // 19 Banana Cannon
+        1.0f, // 19 Banana Cannon
+        // Extended 20..39 functional descriptors (0..19 & OBS_DIM=64 untouched!)
+        0.5f, // 20 Vampire Fang
+        0.0f, // 21 Crimson Halberd
+        0.0f, // 22 Dual Sai
+        0.5f, // 23 Dragon Spear
+        0.0f, // 24 Saw Cleaver
+        0.0f, // 25 Morning Star
+        1.0f, // 26 Shuriken Fan
+        0.0f, // 27 Bone Club
+        0.0f, // 28 Plasma Katana
+        1.0f, // 29 War Trident
+        1.0f, // 30 Phoenix Bow
+        1.0f, // 31 Railgun MK-II
+        1.0f, // 32 Frost Chakram
+        1.0f, // 33 Venom Blowgun
+        1.0f, // 34 Meteor Staff
+        0.5f, // 35 Soul Lantern
+        0.0f, // 36 Cyber Saw-Sword
+        1.0f, // 37 Tesla Coil Rod
+        0.0f, // 38 Frying Pan
+        0.5f, // 39 Rubber Chicken
+        0.5f  // 40 Sword of Extermination
     };
 
     private static final float[] WPN_ROLE = {
@@ -106,7 +130,28 @@ public final class MahoragaBrain {
         -1.0f, // 16 Magnet Claws
         -1.0f, // 17 Uno Reverse
          0.0f, // 18 Nokia 3310
-        -0.5f  // 19 Banana Cannon
+        -0.5f, // 19 Banana Cannon
+         1.0f, // 20 Vampire Fang
+         1.0f, // 21 Crimson Halberd
+        -1.0f, // 22 Dual Sai
+         1.0f, // 23 Dragon Spear
+         1.0f, // 24 Saw Cleaver
+         0.0f, // 25 Morning Star
+         0.0f, // 26 Shuriken Fan
+         0.0f, // 27 Bone Club
+         1.0f, // 28 Plasma Katana
+         0.0f, // 29 War Trident
+         0.0f, // 30 Phoenix Bow
+         0.0f, // 31 Railgun MK-II
+        -1.0f, // 32 Frost Chakram
+        -0.5f, // 33 Venom Blowgun
+        -0.5f, // 34 Meteor Staff
+        -1.0f, // 35 Soul Lantern
+         1.0f, // 36 Cyber Saw-Sword
+        -1.0f, // 37 Tesla Coil Rod
+         0.0f, // 38 Frying Pan
+        -0.5f, // 39 Rubber Chicken
+        0.5f  // 40 Sword of Extermination
     };
 
     // =========================================================================
@@ -136,6 +181,16 @@ public final class MahoragaBrain {
 
     private static final float[] sW3   = new float[ACT_DIM * HIDDEN_DIM];    // [3 x 64]
     private static final float[] sB3   = new float[ACT_DIM];                 // [3]
+
+    // Immutable base pretrained weights for Anti-Lobotomy KL/L2 drift protection
+    private static final float[] sBaseW3  = new float[ACT_DIM * HIDDEN_DIM];
+    private static final float[] sBaseB3  = new float[ACT_DIM];
+    private static final float[] sBaseWfg = new float[HIDDEN_DIM * ADAPT_DIM];
+    private static final float[] sBaseBfg = new float[HIDDEN_DIM];
+    private static final float[] sBaseWfb = new float[HIDDEN_DIM * ADAPT_DIM];
+    private static final float[] sBaseBfb = new float[HIDDEN_DIM];
+    private static final float   MAX_BASE_DRIFT = 0.15f;
+    private static final String  MATCH_LOG_FILE = "mahoraga_match_log.jsonl";
 
     // Pre-allocated static gradient scratch buffers (Zero-GC in onRoundEnd, synchronized)
     private static final float[] sGradW3  = new float[ACT_DIM * HIDDEN_DIM];
@@ -285,14 +340,17 @@ public final class MahoragaBrain {
         byte[] assetBytes = readAssetBytes(sAppCtx);
         int baseTrainSteps = parseHeaderTrainSteps(assetBytes);
 
-        // 1. Try locally evolved weights first if valid & at least as new as base asset
+        // 1. Always load bundled base asset first so immutable Anti-Lobotomy anchors (sBase*) stay pinned!
+        boolean baseLoaded = (assetBytes != null && loadFromBytes(assetBytes, true));
+
+        // 2. Overlay locally evolved weights if valid & at least as new as base asset (preserving sBase*!)
         File localFile = new File(sAppCtx.getFilesDir(), LOCAL_FILE_NAME);
         if (localFile.exists() && localFile.isFile() && localFile.length() >= 14576L) {
             byte[] localBytes = readFileBytes(localFile);
             int localTrainSteps = parseHeaderTrainSteps(localBytes);
             if (localBytes != null && localTrainSteps >= 0
                     && (baseTrainSteps < 0 || localTrainSteps >= baseTrainSteps)) {
-                if (loadFromBytes(localBytes)) {
+                if (loadFromBytes(localBytes, !baseLoaded)) {
                     if (sLocalGen <= 0) {
                         sLocalGen = 1;
                     }
@@ -301,8 +359,7 @@ public final class MahoragaBrain {
             }
         }
 
-        // 2. Fallback to bundled base asset
-        if (assetBytes != null && loadFromBytes(assetBytes)) {
+        if (baseLoaded) {
             sLocalGen = 0;
             return true;
         }
@@ -318,15 +375,15 @@ public final class MahoragaBrain {
         if (is == null) return false;
         try {
             byte[] raw = readAllBytes(is);
-            return loadFromBytes(raw);
+            return loadFromBytes(raw, true);
         } catch (Throwable ignored) {
             sModelLoaded = false;
             return false;
         }
     }
 
-    private static synchronized boolean loadFromBytes(byte[] raw) {
-        if (raw == null || raw.length < 24) {
+    private static synchronized boolean loadFromBytes(byte[] raw, boolean updateBaseAnchors) {
+        if (raw == null || raw.length < 14576) {
             sModelLoaded = false;
             return false;
         }
@@ -381,6 +438,14 @@ public final class MahoragaBrain {
                 }
             }
 
+            if (updateBaseAnchors) {
+                System.arraycopy(sW3,  0, sBaseW3,  0, sW3.length);
+                System.arraycopy(sB3,  0, sBaseB3,  0, sB3.length);
+                System.arraycopy(sWfg, 0, sBaseWfg, 0, sWfg.length);
+                System.arraycopy(sBfg, 0, sBaseBfg, 0, sBfg.length);
+                System.arraycopy(sWfb, 0, sBaseWfb, 0, sWfb.length);
+                System.arraycopy(sBfb, 0, sBaseBfb, 0, sBfb.length);
+            }
             sTrainSteps = trainSteps;
             sEloRating  = eloRating;
             sLocalGen   = loadedGen;
@@ -728,6 +793,14 @@ public final class MahoragaBrain {
             applyClippedAscent(sWfb, sGradWfb, invT, lr * 0.65f);
             applyClippedAscent(sBfb, sGradBfb, invT, lr * 0.65f);
 
+            // Anti-Lobotomy: soft L2 pullback & hard ±0.15f trust-region around pretrained base
+            anchorTowardBase(sW3,  sBaseW3,  0.03f, MAX_BASE_DRIFT);
+            anchorTowardBase(sB3,  sBaseB3,  0.03f, MAX_BASE_DRIFT);
+            anchorTowardBase(sWfg, sBaseWfg, 0.03f, MAX_BASE_DRIFT);
+            anchorTowardBase(sBfg, sBaseBfg, 0.03f, MAX_BASE_DRIFT);
+            anchorTowardBase(sWfb, sBaseWfb, 0.03f, MAX_BASE_DRIFT);
+            anchorTowardBase(sBfb, sBaseBfb, 0.03f, MAX_BASE_DRIFT);
+
             sTrainSteps += T;
             sLocalGen++;
             newGen = sLocalGen;
@@ -1033,7 +1106,7 @@ public final class MahoragaBrain {
             ArenaDef.Platform[] plats = ar.platforms;
             for (int i = 0; i < plats.length; i++) {
                 ArenaDef.Platform pl = plats[i];
-                if (pl.broken) continue;
+                if (pl.broken || pl.type == ArenaDef.PLAT_WALL) continue;
 
                 // Ground directly below ego
                 if (ego.x >= pl.x - 18.0f && ego.x <= pl.x + pl.w + 18.0f && pl.y >= ego.y + 20.0f) {
@@ -1152,8 +1225,13 @@ public final class MahoragaBrain {
                 boolean hostile = dPrHostile[idx];
                 o[outBase + 0] = clamp((dPrX[idx] - ego.x) / 600.0f, -1.0f, 1.0f);
                 o[outBase + 1] = clamp((dPrY[idx] - ego.y) / 400.0f, -1.0f, 1.0f);
-                o[outBase + 2] = clamp(dPrVx[idx] / 900.0f, -1.0f, 1.0f);
-                o[outBase + 3] = clamp(dPrVy[idx] / 900.0f, -1.0f, 1.0f);
+                if (dPrType[idx] == GameWorld.PR_BEAM) {
+                    o[outBase + 2] = clamp(dPrVx[idx], -1.0f, 1.0f);
+                    o[outBase + 3] = clamp(dPrVy[idx], -1.0f, 1.0f);
+                } else {
+                    o[outBase + 2] = clamp(dPrVx[idx] / 900.0f, -1.0f, 1.0f);
+                    o[outBase + 3] = clamp(dPrVy[idx] / 900.0f, -1.0f, 1.0f);
+                }
                 o[outBase + 4] = clamp((hostile ? 1.0f : -1.0f) * (0.2f + 0.1f * (float) dPrType[idx]), -1.0f, 1.0f);
             } else {
                 o[outBase + 0] = 0.0f;
@@ -1404,6 +1482,82 @@ public final class MahoragaBrain {
         }
     }
 
+    private static void anchorTowardBase(float[] param, float[] base, float pull, float maxDrift) {
+        for (int i = 0; i < param.length; i++) {
+            float b = base[i];
+            float v = param[i] + (b - param[i]) * pull;
+            float lo = b - maxDrift;
+            float hi = b + maxDrift;
+            if (v < lo) v = lo;
+            else if (v > hi) v = hi;
+            param[i] = v;
+        }
+    }
+
+    /**
+     * Appends one JSONL round record to app external files dir
+     * (/sdcard/Android/data/id.rn11.supremeduelist/files/mahoraga_match_log.jsonl)
+     * and Android Logcat (tag MAHORAGA) so match telemetry is always inspectable.
+     */
+    public static synchronized void logMatchResult(
+            int mode, int arenaId, String arenaName, float durationSec,
+            String winner, String p1Char, String p1Wpn, int p1Hp, int p1Wins,
+            String cpuChar, String cpuWpn, int cpuHp, int cpuWins,
+            boolean hasMahoraga, boolean mahoragaWon, boolean selfKo, int wheelTurns, int localGen) {
+        String safeArena = (arenaName != null) ? arenaName.replace("\"", "'") : "unknown";
+        String safeWin   = (winner != null) ? winner.replace("\"", "'") : "unknown";
+        String safeP1C   = (p1Char != null) ? p1Char.replace("\"", "'") : "?";
+        String safeP1W   = (p1Wpn != null) ? p1Wpn.replace("\"", "'") : "?";
+        String safeCpuC  = (cpuChar != null) ? cpuChar.replace("\"", "'") : "?";
+        String safeCpuW  = (cpuWpn != null) ? cpuWpn.replace("\"", "'") : "?";
+        String line = "{\"ts\":" + System.currentTimeMillis()
+                + ",\"mode\":" + mode
+                + ",\"arena_id\":" + arenaId
+                + ",\"arena\":\"" + safeArena + "\""
+                + ",\"dur_s\":" + String.format(java.util.Locale.US, "%.2f", durationSec)
+                + ",\"winner\":\"" + safeWin + "\""
+                + ",\"p1\":{\"char\":\"" + safeP1C + "\",\"wpn\":\"" + safeP1W + "\",\"hp\":" + p1Hp + ",\"wins\":" + p1Wins + "}"
+                + ",\"cpu\":{\"char\":\"" + safeCpuC + "\",\"wpn\":\"" + safeCpuW + "\",\"hp\":" + cpuHp + ",\"wins\":" + cpuWins + "}"
+                + ",\"mhrg\":" + hasMahoraga
+                + ",\"mhrg_won\":" + mahoragaWon
+                + ",\"self_ko\":" + selfKo
+                + ",\"wheel\":" + wheelTurns
+                + ",\"steps\":" + sTrainSteps
+                + ",\"gen\":" + localGen + "}";
+        try {
+            Log.i("MAHORAGA", line);
+        } catch (Throwable ignored) {}
+        if (sAppCtx == null || !hasMahoraga) return;
+        final Context ctx = sAppCtx;
+        final String logLine = line;
+        sIoExec.execute(() -> {
+            FileWriter fw = null;
+            try {
+                File extDir = ctx.getExternalFilesDir(null);
+                if (extDir == null) extDir = ctx.getFilesDir();
+                if (!extDir.exists()) extDir.mkdirs();
+                File logFile = new File(extDir, MATCH_LOG_FILE);
+                boolean append = !(logFile.exists() && logFile.length() > 512L * 1024L);
+                fw = new FileWriter(logFile, append);
+                fw.write(logLine);
+                fw.write('\n');
+                fw.flush();
+            } catch (Throwable ignored) {
+            } finally {
+                if (fw != null) {
+                    try { fw.close(); } catch (Throwable ignored) {}
+                }
+            }
+        });
+    }
+
+    private static final java.util.concurrent.ExecutorService sIoExec =
+        java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "SD-MahoragaIO");
+            t.setDaemon(true);
+            return t;
+        });
+
     private float nextRand01() {
         int x = rngState;
         x ^= (x << 13);
@@ -1450,12 +1604,14 @@ public final class MahoragaBrain {
     }
 
     private static float tanhFast(float x) {
+        if (!Float.isFinite(x)) return 0f;
         if (x < -8f) return -1f;
         if (x > 8f) return 1f;
         return (float) Math.tanh(x);
     }
 
     private static float clamp(float v, float lo, float hi) {
+        if (!Float.isFinite(v)) return 0f;
         return (v < lo) ? lo : ((v > hi) ? hi : v);
     }
 
@@ -1465,7 +1621,6 @@ public final class MahoragaBrain {
 
     private static void saveLocalModelLocked() {
         if (sAppCtx == null) return;
-        FileOutputStream fos = null;
         try {
             int pos = 0;
             // 24-byte MHRG v1 Header (Little-Endian)
@@ -1495,29 +1650,37 @@ public final class MahoragaBrain {
             pos = writeI32(sSaveBuf, pos, LGEN_MAGIC);
             pos = writeI32(sSaveBuf, pos, sLocalGen);
 
-            File dir = sAppCtx.getFilesDir();
-            File tmp = new File(dir, LOCAL_FILE_NAME + ".tmp");
-            File dst = new File(dir, LOCAL_FILE_NAME);
-            fos = new FileOutputStream(tmp);
-            fos.write(sSaveBuf, 0, pos);
-            fos.flush();
-            fos.close();
-            fos = null;
-            if (!tmp.renameTo(dst)) {
-                // Fallback direct write if rename fails on some filesystems
-                fos = new FileOutputStream(dst);
-                fos.write(sSaveBuf, 0, pos);
-                fos.flush();
-                fos.close();
-                fos = null;
-                tmp.delete();
-            }
+            final byte[] snapshot = new byte[pos];
+            System.arraycopy(sSaveBuf, 0, snapshot, 0, pos);
+            final Context ctx = sAppCtx;
+            sIoExec.execute(() -> {
+                FileOutputStream fos = null;
+                try {
+                    File dir = ctx.getFilesDir();
+                    File tmp = new File(dir, LOCAL_FILE_NAME + ".tmp");
+                    File dst = new File(dir, LOCAL_FILE_NAME);
+                    fos = new FileOutputStream(tmp);
+                    fos.write(snapshot);
+                    fos.flush();
+                    fos.close();
+                    fos = null;
+                    if (!tmp.renameTo(dst)) {
+                        fos = new FileOutputStream(dst);
+                        fos.write(snapshot);
+                        fos.flush();
+                        fos.close();
+                        fos = null;
+                        tmp.delete();
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (fos != null) {
+                        try { fos.close(); } catch (Throwable ignored) {}
+                    }
+                }
+            });
         } catch (Throwable ignored) {
             // Never crash gameplay if storage is full or unavailable
-        } finally {
-            if (fos != null) {
-                try { fos.close(); } catch (Throwable ignored) {}
-            }
         }
     }
 

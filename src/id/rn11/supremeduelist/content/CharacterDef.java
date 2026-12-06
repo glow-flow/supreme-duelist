@@ -46,7 +46,28 @@ public final class CharacterDef {
         new CharacterDef(12, "Void Knight",    "Soul Parry +4% HP",        0xFF6366F1, 0xFFFFFFFF, true,  0xFF312E81),
         new CharacterDef(13, "Spartan",        "Blood Fury +18% LowHP",    0xFFDC2626, 0xFFF59E0B, true,  0xFFB91C1C),
         new CharacterDef(14, "Demon Hunter",   "Breathing CD -12%",        0xFF10B981, 0xFF111827, true,  0xFF059669),
-        new CharacterDef(15, "Glitch OG",      "Phase Flicker 10%",        0xFF00E5FF, 0xFFFF2E93, false, 0xFFFF2E93)
+        new CharacterDef(15, "Glitch OG",      "Phase Flicker 10%",        0xFF00E5FF, 0xFFFF2E93, false, 0xFFFF2E93),
+        // === 20 NEW FAIR HATS / CHARACTERS (ID 16..35) ===
+        new CharacterDef(16, "Dracula",        "Bite Heal +4 HP/Hit",      0xFF991B1B, 0xFFFF1744, true,  0xFF450A0A),
+        new CharacterDef(17, "Oni Mask",       "Rage +12% DMG <50%HP",     0xFFDC2626, 0xFFFACC15, false, 0xFF991B1B),
+        new CharacterDef(18, "Samurai",        "Blade Clash +12% KB",      0xFF334155, 0xFFFACC15, true,  0xFF1E293B),
+        new CharacterDef(19, "Plague Doc",     "Crit Venom 1.8s Bleed",    0xFF27272A, 0xFF22C55E, true,  0xFF18181B),
+        new CharacterDef(20, "Viking",         "Iron Poise -15% KB",       0xFF64748B, 0xFFFEF3C7, true,  0xFF475569),
+        new CharacterDef(21, "Pharaoh",        "Sand Guard -8% DMG",       0xFFFACC15, 0xFF1D4ED8, true,  0xFFB45309),
+        new CharacterDef(22, "Kitsune",        "Swift Fox +10% Spd",       0xFFF8FAFC, 0xFFEF4444, true,  0xFFFCA5A5),
+        new CharacterDef(23, "Pirate Capt",    "Broadside +10% Skill",     0xFF1E293B, 0xFFFACC15, true,  0xFF0F172A),
+        new CharacterDef(24, "Wizard",         "Arcane CD -10%",           0xFF4338CA, 0xFFFACC15, true,  0xFF312E81),
+        new CharacterDef(25, "Robo Visor",     "Shield Regen +25%",        0xFF475569, 0xFF22C55E, false, 0xFF334155),
+        new CharacterDef(26, "Angel Halo",     "Feather Fall -10% G",      0xFFF8FAFC, 0xFFFACC15, true,  0xFFE0F2FE),
+        new CharacterDef(27, "Demon Horns",    "Hellfire +10% Crit",       0xFF991B1B, 0xFFF97316, true,  0xFF450A0A),
+        new CharacterDef(28, "Cowboy",         "Quick Draw +6% DMG",       0xFF92400E, 0xFFFACC15, true,  0xFF78350F),
+        new CharacterDef(29, "Knight",         "Steel Guard +10 MaxHP",    0xFFCBD5E1, 0xFF3B82F6, true,  0xFF1D4ED8),
+        new CharacterDef(30, "Frog Hood",      "Frog Leap +10% Jump",      0xFF22C55E, 0xFFFFFFFF, false, 0xFF16A34A),
+        new CharacterDef(31, "Cat Ears",       "9-Lives Graze 8%",         0xFF334155, 0xFFF472B6, false, 0xFFEC4899),
+        new CharacterDef(32, "Slime Crown",    "Gel Bounce +15% Recov",    0xFF38BDF8, 0xFFFACC15, false, 0xFF0284C7),
+        new CharacterDef(33, "Frost Crown",    "Crit Chill 0.5s",          0xFF7DD3FC, 0xFFE0F2FE, true,  0xFF0369A1),
+        new CharacterDef(34, "Sun Mask",       "Solar Regen +1.5/s",       0xFFF59E0B, 0xFFEF4444, true,  0xFFB45309),
+        new CharacterDef(35, "Jester",         "Trickster +6% Spd/CD",     0xFF7C3AED, 0xFFFACC15, false, 0xFFEF4444)
     };
 
     public static CharacterDef get(int id) {

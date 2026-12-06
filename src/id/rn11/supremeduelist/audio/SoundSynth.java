@@ -36,8 +36,10 @@ public final class SoundSynth {
     private volatile boolean enabled = true;
     private volatile boolean running = false;
     private Thread mixerThread;
-    private AudioTrack track;
+    private volatile AudioTrack track;
     private int rngState = 0x51A7F3;
+    private final long[] vStamp = new long[MAX_VOICES];
+    private long voiceSeq = 0L;
 
     public SoundSynth() {
         generateBank();
@@ -45,6 +47,11 @@ public final class SoundSynth {
 
     public void setEnabled(boolean on) {
         this.enabled = on;
+        if (!on) {
+            synchronized (vActive) {
+                for (int i = 0; i < MAX_VOICES; i++) vActive[i] = false;
+            }
+        }
     }
 
     private float nextRand() {
@@ -166,17 +173,21 @@ public final class SoundSynth {
 
     public void play(int sfxId, float gain) {
         if (!enabled || sfxId < 0 || sfxId >= SFX_COUNT) return;
-        float pitch = 0.93f + ((Math.abs(nextRand()) % 1f) * 0.14f);
         synchronized (vActive) {
+            float pitch = 0.93f + ((Math.abs(nextRand()) % 1f) * 0.14f);
             int slot = -1;
+            long oldest = Long.MAX_VALUE;
+            int oldestSlot = 0;
             for (int i = 0; i < MAX_VOICES; i++) {
                 if (!vActive[i]) { slot = i; break; }
+                if (vStamp[i] < oldest) { oldest = vStamp[i]; oldestSlot = i; }
             }
-            if (slot < 0) slot = 0;
+            if (slot < 0) slot = oldestSlot;
             vSfx[slot] = sfxId;
             vPos[slot] = 0f;
             vRate[slot] = pitch;
             vGain[slot] = gain;
+            vStamp[slot] = ++voiceSeq;
             vActive[slot] = true;
         }
     }
@@ -186,9 +197,11 @@ public final class SoundSynth {
         running = true;
         int minBuf = AudioTrack.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        if (minBuf <= 0) minBuf = 2048;
         int bufSize = Math.max(minBuf, 2048);
+        AudioTrack created = null;
         try {
-            track = new AudioTrack.Builder()
+            created = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -201,46 +214,71 @@ public final class SoundSynth {
                 .setBufferSizeInBytes(bufSize)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
-            track.play();
+            if (created.getState() != AudioTrack.STATE_INITIALIZED) {
+                try { created.release(); } catch (Throwable ignored) {}
+                track = null;
+                running = false;
+                return;
+            }
+            created.play();
+            track = created;
         } catch (Throwable t) {
+            if (created != null) {
+                try { created.release(); } catch (Throwable ignored) {}
+            }
             track = null;
             running = false;
             return;
         }
 
+        final AudioTrack localTrack = created;
         mixerThread = new Thread(() -> {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); }
+            catch (Throwable ignored) {}
             short[] chunk = new short[512];
-            while (running && track != null) {
-                boolean any = false;
-                for (int i = 0; i < chunk.length; i++) {
-                    float mix = 0f;
+            try {
+                while (running) {
+                    boolean any = false;
                     synchronized (vActive) {
-                        for (int v = 0; v < MAX_VOICES; v++) {
-                            if (!vActive[v]) continue;
-                            any = true;
-                            short[] data = bank[vSfx[v]];
-                            int idx = (int) vPos[v];
-                            if (idx >= data.length) {
-                                vActive[v] = false;
-                                continue;
+                        for (int i = 0; i < chunk.length; i++) {
+                            float mix = 0f;
+                            for (int v = 0; v < MAX_VOICES; v++) {
+                                if (!vActive[v]) continue;
+                                any = true;
+                                short[] data = bank[vSfx[v]];
+                                int idx = (int) vPos[v];
+                                if (idx >= data.length) {
+                                    vActive[v] = false;
+                                    continue;
+                                }
+                                mix += data[idx] * vGain[v];
+                                vPos[v] += vRate[v];
                             }
-                            mix += data[idx] * vGain[v];
-                            vPos[v] += vRate[v];
+                            if (mix > 32000f) mix = 32000f;
+                            else if (mix < -32000f) mix = -32000f;
+                            chunk[i] = (short) mix;
                         }
                     }
-                    if (mix > 32000f) mix = 32000f;
-                    else if (mix < -32000f) mix = -32000f;
-                    chunk[i] = (short) mix;
+                    if (any && running) {
+                        try {
+                            int written = localTrack.write(chunk, 0, chunk.length);
+                            if (written < 0) break;
+                        } catch (Throwable ignored) {
+                            break;
+                        }
+                    } else {
+                        try {
+                            Thread.sleep(10);
+                        } catch (InterruptedException ignored) {
+                            if (!running) break;
+                        }
+                    }
                 }
-                if (any) {
-                    try {
-                        track.write(chunk, 0, chunk.length);
-                    } catch (Throwable ignored) {}
-                } else {
-                    try {
-                        Thread.sleep(10);
-                    } catch (InterruptedException ignored) {}
-                }
+            } finally {
+                try { localTrack.pause(); } catch (Throwable ignored) {}
+                try { localTrack.flush(); } catch (Throwable ignored) {}
+                try { localTrack.stop(); } catch (Throwable ignored) {}
+                try { localTrack.release(); } catch (Throwable ignored) {}
             }
         }, "SD-AudioMixer");
         mixerThread.setDaemon(true);
@@ -249,14 +287,20 @@ public final class SoundSynth {
 
     public synchronized void stop() {
         running = false;
+        AudioTrack t = track;
+        track = null;
+        if (t != null) {
+            try { t.pause(); } catch (Throwable ignored) {}
+            try { t.flush(); } catch (Throwable ignored) {}
+            try { t.stop(); } catch (Throwable ignored) {}
+        }
         if (mixerThread != null) {
-            try { mixerThread.join(150); } catch (InterruptedException ignored) {}
+            mixerThread.interrupt();
+            try { mixerThread.join(250); } catch (InterruptedException ignored) {}
             mixerThread = null;
         }
-        if (track != null) {
-            try { track.stop(); } catch (Throwable ignored) {}
-            try { track.release(); } catch (Throwable ignored) {}
-            track = null;
+        synchronized (vActive) {
+            for (int i = 0; i < MAX_VOICES; i++) vActive[i] = false;
         }
     }
 }

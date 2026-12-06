@@ -28,10 +28,23 @@ public final class UiPrimitives {
         // Subtle top-center studio spotlight glow (flat cartoon depth, zero allocation)
         p.setColor(0x16FFFFFF);
         c.drawOval(w * 0.10f, -h * 0.25f, w * 0.90f, h * 0.65f, p);
+        p.setColor(0x102CE3FF);
+        c.drawOval(w * 0.22f, -h * 0.12f, w * 0.78f, h * 0.48f, p);
 
-        // Subtle darker bottom ground band for crisp visual anchoring
+        if (!settingsBlue) {
+            c.save();
+            c.rotate(-14f, w * 0.5f, h * 0.5f);
+            p.setColor(0x0BFFFFFF);
+            c.drawRect(w * 0.12f, -h * 0.4f, w * 0.23f, h * 1.4f, p);
+            c.drawRect(w * 0.68f, -h * 0.4f, w * 0.76f, h * 1.4f, p);
+            c.restore();
+        }
+
+        // Subtle darker bottom ground band + horizon edge
         p.setColor(0x18041022);
         c.drawRect(0f, h * 0.84f, w, h, p);
+        p.setColor(0x20FFFFFF);
+        c.drawRect(0f, h * 0.84f, w, h * 0.84f + 2f, p);
     }
 
     public static void drawBevelButton(Canvas c, Paint p, RectF tmp,
@@ -42,43 +55,58 @@ public final class UiPrimitives {
         float cy = (t + b) * 0.5f;
         float h = b - t;
         float rad = Math.min(14f, h * 0.18f);
-        float depth = Math.max(5f, h * 0.085f);
+        float baseDepth = Math.max(5f, h * 0.085f);
+        boolean pressed = (pressScale < 0.999f);
+        float effDepth = pressed ? baseDepth * 0.48f : baseDepth;
+        float pressDy = pressed ? baseDepth * 0.48f : 0f;
+        float shOff = pressed ? 2f : 4f;
 
         c.save();
-        if (pressScale < 0.999f) {
+        if (pressed) {
             c.scale(pressScale, pressScale, cx, cy);
         }
 
         // Outer drop shadow
         p.setStyle(Paint.Style.FILL);
         p.setColor(UiTheme.SHADOW_SOFT);
-        tmp.set(l + 1f, t + depth + 4f, r + 1f, b + 4f);
+        tmp.set(l + 1f, t + effDepth + shOff, r + 1f, b + shOff);
         c.drawRoundRect(tmp, rad, rad, p);
 
         // 3D Bottom lip
         p.setColor(darkCol);
-        tmp.set(l, t + depth, r, b);
+        tmp.set(l, t + effDepth + pressDy, r, b);
         c.drawRoundRect(tmp, rad, rad, p);
 
         // Main top face
+        float faceT = t + pressDy;
+        float faceB = b - effDepth;
         p.setColor(topCol);
-        tmp.set(l, t, r, b - depth);
+        tmp.set(l, faceT, r, faceB);
         c.drawRoundRect(tmp, rad, rad, p);
 
-        // Top glossy cel-highlight strip
+        // Top glossy cel-highlight strip + glass rim
         p.setColor(hiCol);
-        p.setAlpha(95);
-        tmp.set(l + 4f, t + 3f, r - 4f, t + (b - depth - t) * 0.36f);
+        p.setAlpha(105);
+        tmp.set(l + 4f, faceT + 3f, r - 4f, faceT + (faceB - faceT) * 0.36f);
         if (tmp.bottom > tmp.top) {
             c.drawRoundRect(tmp, rad * 0.65f, rad * 0.65f, p);
         }
         p.setAlpha(255);
+        p.setColor(UiTheme.GLASS_RIM);
+        tmp.set(l + 6f, faceT + 2f, r - 6f, faceT + 4.5f);
+        if (tmp.right > tmp.left) c.drawRoundRect(tmp, 2f, 2f, p);
+
+        if (pressed) {
+            p.setColor(UiTheme.PRESS_FLASH);
+            tmp.set(l + 2f, faceT + 2f, r - 2f, faceB - 2f);
+            c.drawRoundRect(tmp, rad * 0.8f, rad * 0.8f, p);
+        }
 
         // Crisp dark cartoon outline
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(2.4f, h * 0.032f));
         p.setColor(UiTheme.BORDER_NAVY);
-        tmp.set(l, t, r, b);
+        tmp.set(l, faceT, r, b);
         c.drawRoundRect(tmp, rad, rad, p);
 
         // Label near bottom of button face (leaves upper room for protruding icons)
@@ -92,9 +120,12 @@ public final class UiPrimitives {
             if (tw > maxW && tw > 1f) {
                 p.setTextSize(textSize * (maxW / tw));
             }
-            float ty = b - depth - (b - depth - t) * 0.22f;
-            drawOutlinedText(c, p, label, cx, ty, p.getTextSize(),
-                textCol, UiTheme.INK_DARK, Math.max(2.5f, p.getTextSize() * 0.13f), Paint.Align.CENTER);
+            float ty = faceB - (faceB - faceT) * 0.22f;
+            float ts = p.getTextSize();
+            p.setColor(UiTheme.SHADOW_DEEP);
+            c.drawText(label, cx, ty + 2f, p);
+            drawOutlinedText(c, p, label, cx, ty, ts,
+                textCol, UiTheme.INK_DARK, Math.max(2.8f, ts * 0.16f), Paint.Align.CENTER);
         }
 
         c.restore();
@@ -438,6 +469,59 @@ public final class UiPrimitives {
         c.drawPath(path, p);
         p.setColor(UiTheme.HEADER_NAVY_DK);
         c.drawRect(cx - sz * 0.16f, cy + sz * 0.22f, cx + sz * 0.16f, cy + sz * 0.65f, p);
+    }
+
+    public static void drawCornerIconButton(Canvas c, Paint p, RectF tmp,
+            float l, float t, float r, float b, int fillCol, int borderCol, float pressScale) {
+        float cx = (l + r) * 0.5f, cy = (t + b) * 0.5f, h = b - t, rad = h * 0.22f;
+        c.save();
+        if (pressScale < 0.999f) c.scale(pressScale, pressScale, cx, cy);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x55000000); tmp.set(l, t + 4f, r, b + 4f); c.drawRoundRect(tmp, rad, rad, p);
+        p.setColor(fillCol); tmp.set(l, t, r, b); c.drawRoundRect(tmp, rad, rad, p);
+        p.setColor(0x28FFFFFF); tmp.set(l + 4f, t + 3f, r - 4f, t + h * 0.42f);
+        if (tmp.bottom > tmp.top) c.drawRoundRect(tmp, rad * 0.6f, rad * 0.6f, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(3f, h * 0.042f)); p.setColor(borderCol);
+        tmp.set(l, t, r, b); c.drawRoundRect(tmp, rad, rad, p);
+        c.restore();
+    }
+
+    public static void drawPausePlayIcon(Canvas c, Paint p, Path path, RectF tmp,
+            float cx, float cy, float sz, boolean showPlay) {
+        float inkW = Math.max(2f, sz * 0.07f);
+        p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeCap(Paint.Cap.ROUND);
+        if (!showPlay) {
+            float bw = sz * 0.22f, bh = sz * 0.66f, gap = sz * 0.14f, rad = bw * 0.35f;
+            float l1 = cx - gap * 0.5f - bw, r1 = cx - gap * 0.5f;
+            float l2 = cx + gap * 0.5f, r2 = cx + gap * 0.5f + bw;
+            float top = cy - bh * 0.5f, bot = cy + bh * 0.5f;
+            p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+            tmp.set(l1, top, r1, bot); c.drawRoundRect(tmp, rad, rad, p);
+            tmp.set(l2, top, r2, bot); c.drawRoundRect(tmp, rad, rad, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(inkW); p.setColor(UiTheme.INK_DARK);
+            tmp.set(l1, top, r1, bot); c.drawRoundRect(tmp, rad, rad, p);
+            tmp.set(l2, top, r2, bot); c.drawRoundRect(tmp, rad, rad, p);
+        } else {
+            float r = sz * 0.36f;
+            path.reset(); path.moveTo(cx - r * 0.62f, cy - r * 0.92f);
+            path.lineTo(cx + r * 0.98f, cy); path.lineTo(cx - r * 0.62f, cy + r * 0.92f); path.close();
+            p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); c.drawPath(path, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(inkW); p.setColor(UiTheme.INK_DARK); c.drawPath(path, p);
+        }
+    }
+
+    public static void drawRematchIcon(Canvas c, Paint p, Path path, RectF tmp, float cx, float cy, float sz) {
+        float r = sz * 0.38f, sw = Math.max(3.5f, sz * 0.13f);
+        tmp.set(cx - r, cy - r, cx + r, cy + r);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(sw + 4f); p.setColor(UiTheme.INK_DARK); c.drawArc(tmp, -50f, 285f, false, p);
+        p.setStrokeWidth(sw); p.setColor(0xFFFFFFFF); c.drawArc(tmp, -50f, 285f, false, p);
+        float ax = cx + (float) Math.cos(Math.toRadians(-50.0)) * r;
+        float ay = cy + (float) Math.sin(Math.toRadians(-50.0)) * r, ah = sz * 0.22f;
+        path.reset(); path.moveTo(ax + ah * 0.55f, ay - ah * 0.72f);
+        path.lineTo(ax + ah * 0.45f, ay + ah * 0.55f); path.lineTo(ax - ah * 0.68f, ay + ah * 0.08f); path.close();
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); c.drawPath(path, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.4f); p.setColor(UiTheme.INK_DARK); c.drawPath(path, p);
     }
 
     public static void drawGearIcon(Canvas c, Paint p, float cx, float cy, float r) {
