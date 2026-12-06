@@ -123,6 +123,15 @@ public final class Fighter {
     public float mahoragaWheelDeg = 0f;
     public float mahoragaAdaptCharge = 0f;
     public int bossPhase = 1;
+    public int bossAnimId = -1;
+    public int bossAnimFrame = 0;
+    public float bossPosture = 0f;
+    public float bossMaxPosture = 55f;
+    public boolean bossStaggered = false;
+    public boolean bossTelegraphActive = false;
+    public float bossTelegraphX = 0f;
+    public float bossTelegraphY = 0f;
+    public String bossStateName = "";
 
     public int wins = 0;
     public int streak = 0;
@@ -158,6 +167,11 @@ public final class Fighter {
         this.ccImmuneTimer = 0f;
         this.slipTimer = 0f;
         this.bleedTimer = 0f;
+        this.bossAnimId = -1;
+        this.bossAnimFrame = 0;
+        this.bossPosture = 0f;
+        this.bossStaggered = false;
+        this.bossTelegraphActive = false;
         this.hitFlash = 0f;
         this.hitCooldown = 0f;
         this.activeStrikeTimer = 0f;
@@ -306,6 +320,33 @@ public final class Fighter {
     }
 
     public void draw(Canvas c, Paint p, Path path, float timeSec, boolean bigHead, boolean bootsFight) {
+        if (isCpu && aiLevel == Settings.AI_MAHORAGA && bossAnimId >= 0) {
+            float s = bodyScale;
+            float footY = Math.max(ny[N_L_FOOT], ny[N_R_FOOT]);
+            float drawSz = 165f * s;
+            if (bossPhase >= 2) {
+                float pulse = 1f + 0.12f * (float) Math.sin(timeSec * 11f);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(bossPhase >= 3 ? 0x38EF4444 : 0x2CF59E0B);
+                c.drawCircle(x, y - 22f * s, 72f * s * pulse, p);
+            }
+            if (SpriteBank.drawBossAnimFrame(c, p, bossAnimId, bossAnimFrame, x, footY + 6f, drawSz, facing)) {
+                if (hitFlash > 0f) { p.setStyle(Paint.Style.FILL); p.setColor(0x55FFFFFF); c.drawCircle(x, y - 16f * s, 54f * s, p); }
+                if (bossTelegraphActive) {
+                    float exY = y - 118f * s;
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xFFDC2626); c.drawCircle(x, exY, 17f, p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3f); p.setColor(0xFFFEF08A); c.drawCircle(x, exY, 17f, p);
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(22f);
+                    c.drawText("!", x, exY + 8f, p);
+                }
+                if (bossStaggered) {
+                    p.setStyle(Paint.Style.FILL); p.setColor(0xFFFDE047); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(18f);
+                    c.drawText("STAGGERED!", x, y - 92f * s, p);
+                }
+                return;
+            }
+        }
+
         if (!active) return;
         float s = bodyScale;
         CharacterDef capeDef = CharacterDef.get(capeId);

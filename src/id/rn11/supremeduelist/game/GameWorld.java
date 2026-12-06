@@ -60,6 +60,8 @@ public final class GameWorld {
     public volatile boolean bossPhaseGongEvent = false;
     public float bossTotalElapsed = 0f;
     private final MahoragaBrain[] mahoragaBrains = new MahoragaBrain[4];
+    public final BossController bossController = new BossController();
+    private final android.graphics.RectF bossRingDst = new android.graphics.RectF();
 
     // Match state
     public float timeSec = 0f;
@@ -364,7 +366,7 @@ public final class GameWorld {
                 f.aiLevel = Settings.AI_MAHORAGA;
                 f.weaponId = WeaponDef.ID_SWORD_OF_EXTERMINATION;
                 f.color = 0xFFE2E8F0;
-                f.bodyScale = 1.24f;
+                f.bodyScale = 1.65f;
                 f.weaponScale = 0.88f; // Compact forearm/fist-mounted Sword of Extermination
                 f.bossPhase = 1;
                 baseHp = 70f; // Rebalanced fair 3-phase total: 70 + 75 + 75 = 220 HP
@@ -394,8 +396,9 @@ public final class GameWorld {
         camZoom = (gameMode == MODE_SURVIVAL) ? 0.86f : 1f;
         if (gameMode == MODE_BOSS_FIGHT) {
             bossPhase = 1;
-            bossIntroTimer = 1.6f;
-            bossPhaseBannerTimer = 1.8f;
+            bossIntroTimer = 0.90f;
+            bossPhaseBannerTimer = 1.15f;
+            bossController.resetMatch(1);
             bossPhaseBannerText = "DIVINE GENERAL MAHORAGA";
             bossPhaseGongEvent = true;
             bossTotalElapsed = 0f;
@@ -1392,6 +1395,7 @@ public final class GameWorld {
             bossPhaseBannerTimer = 1.6f;
             bossPhaseBannerText = (bossPhase == 2) ? "PHASE 2: ADAPTATION" : "PHASE 3: DIVINE GENERAL";
             bossPhaseGongEvent = true;
+            bossController.onPhaseBreak(bossPhase);
             spawnSpriteVfx(SpriteBank.VFX_ADAPT_PULSE, target.x, target.y - 30f, 0f, 340f, 0.45f);
             spawnText(target.x, target.y - 96f, bossPhaseBannerText, 0xFFFACC15, 2);
             Fighter pl = fighters[0];
@@ -1418,7 +1422,16 @@ public final class GameWorld {
             dmg *= settings.damageMul;
         }
         if (gameMode == MODE_BOSS_FIGHT && target.slot == 1) {
-            if (bossPhase >= 3) { dmg *= 0.92f; kvx *= 0.88f; kvy *= 0.88f; }
+            if (bossController.isStaggered()) {
+                dmg *= 1.35f;
+            } else {
+                kvx *= 0.35f; kvy *= 0.35f;
+                if (bossPhase >= 3) dmg *= 0.92f;
+                if (bossController.addPosture(dmg * 0.55f, false)) {
+                    hitstopTimer = 0.12f; shakeMag = Math.max(shakeMag, 12f);
+                    spawnText(target.x, target.y - 105f, "POSTURE BROKEN!", 0xFFFDE047, 2);
+                }
+            }
         } else if (settings.oneHitKo && !target.isZombie && gameMode != MODE_BOSS_FIGHT) {
             dmg = target.maxHp + 10f;
         }
@@ -1964,6 +1977,11 @@ public final class GameWorld {
         for (int i = 0; i < MAX_FIGHTERS; i++) {
             Fighter f = fighters[i];
             if (!f.active || !f.alive || !f.isCpu) continue;
+            if (gameMode == MODE_BOSS_FIGHT && f.slot == 1) {
+                Fighter enemy = findNearestEnemy(f);
+                bossController.step(this, f, enemy, dt, bossPhase);
+                continue;
+            }
             if (f.aiLevel == Settings.AI_MAHORAGA && f.slot < 4 && gameMode != MODE_SOCCER) {
                 Fighter enemy = findNearestEnemy(f);
                 MahoragaBrain brain = mahoragaBrains[f.slot];
@@ -2413,6 +2431,9 @@ public final class GameWorld {
                     float ry = prY[i] + prVy[i] * 950f * tp;
                     c.drawCircle(rx, ry, prRadius[i] * 0.72f * fade, p);
                 }
+            } else if (t == PR_SHOCKWAVE && gameMode == MODE_BOSS_FIGHT) {
+                int sf = ((int) (timeSec * 14f)) & 3;
+                SpriteBank.drawBossShockwaveFrame(c, p, sf, prX[i], prY[i] + 24f, prRadius[i] * 2.6f, 240);
             } else if (t == PR_CHRONO || t == PR_DELAY_SLASH || t == PR_SHOCKWAVE) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(5f);
@@ -2445,6 +2466,18 @@ public final class GameWorld {
             }
         }
 
+        if (gameMode == MODE_BOSS_FIGHT && bossController.telegraphActive) {
+            android.graphics.Bitmap ringBmp = SpriteBank.getBossTelegraphRing();
+            if (ringBmp != null && !ringBmp.isRecycled()) {
+                float rx = 115f * (0.85f + 0.25f * bossController.telegraphProgress);
+                float ry = rx * 0.28f;
+                c.save(); c.translate(bossController.telegraphX, bossController.telegraphY);
+                p.setAlpha(210); p.setFilterBitmap(true);
+                bossRingDst.set(-rx, -ry, rx, ry);
+                c.drawBitmap(ringBmp, null, bossRingDst, p);
+                p.setAlpha(255); c.restore();
+            }
+        }
         // Background-Layer Adaptation Pulse VFX (strictly behind Mahoraga character at 50% opacity!)
         for (int i = 0; i < MAX_SVFX; i++) {
             if (svTimer[i] <= 0f || svKind[i] != SpriteBank.VFX_ADAPT_PULSE) continue;
@@ -2762,5 +2795,54 @@ public final class GameWorld {
         float d3 = pointSegDist(bx1, by1, ax1, ay1, ax2, ay2);
         float d4 = pointSegDist(bx2, by2, ax1, ay1, ax2, ay2);
         return Math.min(Math.min(d1, d2), Math.min(d3, d4));
+    }
+
+    public void onBossFootstep(float fx, float fy) {
+        sfx.play(SoundSynth.SFX_HEAVY, 0.42f);
+        shakeMag = Math.max(shakeMag, 2.8f);
+        spawnBurst(fx, fy, 7, 0xFFCBD5E1, 130f);
+        spawnSpriteVfx(SpriteBank.VFX_DUST_SPARKS, fx, fy, 0f, 118f, 0.28f);
+    }
+    public void executeBossCleaveHit(Fighter boss, Fighter target, int phase) {
+        sfx.play(SoundSynth.SFX_HEAVY, 1.0f); shakeMag = Math.max(shakeMag, 10f);
+        spawnSpriteVfx(SpriteBank.VFX_EXTERMINATION_SLASH, boss.x + boss.facing * 85f, boss.y - 18f, boss.facing >= 0f ? 0f : 3.1416f, 250f, 0.28f);
+        if (target == null || !target.alive) return;
+        float dx = target.x - boss.x, dy = target.y - boss.y;
+        if (Math.abs(dx) < 195f && Math.abs(dy) < 130f && dx * boss.facing >= -40f) {
+            if (target.parryTimer > 0f) {
+                bossController.addPosture(0f, true); hitstopTimer = 0.14f; shakeMag = Math.max(shakeMag, 14f);
+                sfx.play(SoundSynth.SFX_CLASH, 1.0f); spawnText(boss.x, boss.y - 115f, "PARRIED! STAGGER!", 0xFF4ADE80, 2);
+                return;
+            }
+            applyDamage(target, boss.slot, (phase <= 1) ? 18f : (phase == 2 ? 21f : 24f), boss.facing * 520f, -240f, 0xFFEF4444);
+        }
+    }
+    public void executeBossGroundSlam(Fighter boss, int phase) {
+        sfx.play(SoundSynth.SFX_HEAVY, 1.0f); shakeMag = Math.max(shakeMag, 13f);
+        float dmg = (phase <= 1) ? 15f : (phase == 2 ? 18f : 21f);
+        float spd = (phase >= 3) ? 620f : 540f;
+        float groundY = boss.y + 34f * boss.bodyScale;
+        spawnProj(PR_SHOCKWAVE, boss.slot, boss.teamId, boss.x - 45f, groundY, -spd, 0f, 52f, dmg, 1.15f, 0xFFF59E0B);
+        spawnProj(PR_SHOCKWAVE, boss.slot, boss.teamId, boss.x + 45f, groundY,  spd, 0f, 52f, dmg, 1.15f, 0xFFF59E0B);
+        spawnBurst(boss.x, groundY, 18, 0xFFF59E0B, 340f);
+    }
+    public void executeBossLungeHit(Fighter boss, Fighter target, int phase) {
+        sfx.play(SoundSynth.SFX_SLASH, 1.0f); shakeMag = Math.max(shakeMag, 9f);
+        if (target == null || !target.alive) return;
+        if (target.parryTimer > 0f) {
+            bossController.addPosture(0f, true); sfx.play(SoundSynth.SFX_CLASH, 1.0f);
+            spawnText(boss.x, boss.y - 115f, "LUNGE PARRIED!", 0xFF4ADE80, 2); return;
+        }
+        applyDamage(target, boss.slot, (phase >= 3) ? 20f : 16f, boss.facing * 560f, -210f, 0xFFDC2626);
+    }
+    public void executeBossAdaptRoar(Fighter boss, Fighter target, int phase) {
+        sfx.play(SoundSynth.SFX_MAHORAGA_WHEEL, 1.0f); shakeMag = Math.max(shakeMag, 9f);
+        spawnSpriteVfx(SpriteBank.VFX_ADAPT_PULSE, boss.x, boss.y - 30f, 0f, 300f, 0.42f);
+        spawnText(boss.x, boss.y - 110f, "ADAPTATION!", 0xFFFDE047, 1);
+        if (target != null && target.alive) {
+            float dmg = (phase >= 3) ? 19f : 15f;
+            spawnProj(PR_DELAY_SLASH, boss.slot, boss.teamId, target.x - 55f, target.y, 0f, 0f, 76f, dmg, 0.85f, 0xFFDC2626);
+            spawnProj(PR_DELAY_SLASH, boss.slot, boss.teamId, target.x + 75f, target.y, 0f, 0f, 76f, dmg, 0.85f, 0xFFF59E0B);
+        }
     }
 }

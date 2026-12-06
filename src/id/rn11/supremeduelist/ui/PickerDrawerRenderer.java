@@ -71,6 +71,12 @@ public final class PickerDrawerRenderer {
     private static final RectF S_CARD = new RectF();
     private static final Path S_CLIP = new Path();
 
+    public static int findPageForItem(int pickerType, int catTab, int itemId, int perPage) {
+        int n = fillFilteredIndices(pickerType, catTab, S_FILTERED);
+        for (int i = 0; i < n; i++) { if (S_FILTERED[i] == itemId) return i / Math.max(1, perPage); }
+        return 0;
+    }
+
     private PickerDrawerRenderer() {}
 
     public static void drawPicker(Canvas c, Paint p, Path path, RectF tmp,

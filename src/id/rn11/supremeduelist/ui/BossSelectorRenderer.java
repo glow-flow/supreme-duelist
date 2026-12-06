@@ -290,11 +290,27 @@ public final class BossSelectorRenderer {
                 (b1L + b2R) * 0.5f, intelT + (intelB - intelT) * 0.80f,
                 h * 0.016f, 0xFF94A3B8, 0xFF080E18, 2f, Paint.Align.CENTER);
 
-            // High-Contrast Crimson CHALLENGE Button
-            float btnT = h * 0.775f, btnB = h * 0.905f;
-            sink.add(ID_BOSS_ENTER, cardL, btnT, cardR, btnB);
-            drawChunkyButton(c, p, tmp, cardL, btnT, cardR, btnB,
-                0xFFDC2626, 0xFF7F1D1D, "PREPARE & CHALLENGE >>", h * 0.036f, 0xFFFFFFFF, pressedBtnId == ID_BOSS_ENTER);
+            if (settings.bossMahoragaBestMs > 0) {
+                String rank = settings.bossMahoragaBestMs <= 45000 ? "S" : (settings.bossMahoragaBestMs <= 75000 ? "A" : "B");
+                float rkSz = h * 0.082f, rkR = cardR - pad, rkL = rkR - rkSz, rkT = cardT + h * 0.068f, rkB = rkT + rkSz;
+                drawChunkyPlate(c, p, tmp, rkL, rkT, rkR, rkB, 0xCC1E1008, 0xFFF59E0B, 3f);
+                UiPrimitives.drawOutlinedText(c, p, rank, (rkL + rkR) * 0.5f, rkT + rkSz * 0.74f, h * 0.052f, 0xFFFDE047, 0xFF080E18, 4f, Paint.Align.CENTER);
+            }
+            float btnT = h * 0.775f, btnB = h * 0.905f, btnGap = w * 0.010f;
+            float editR = cardL + (cardR - cardL - btnGap) * 0.42f, fightL = editR + btnGap;
+            sink.add(ID_BOSS_ENTER, cardL, btnT, editR, btnB);
+            drawChunkyButton(c, p, tmp, cardL, btnT, editR, btnB, 0xFF1E293B, 0xFF0F172A, "EDIT LOADOUT", h * 0.025f, 0xFF38BDF8, pressedBtnId == ID_BOSS_ENTER);
+            sink.add(ID_BOSS_FIGHT, fightL, btnT, cardR, btnB);
+            Bitmap crimBtn = SpriteBank.getBtnCrimsonSculpt();
+            if (crimBtn != null && !crimBtn.isRecycled()) {
+                c.save();
+                if (pressedBtnId == ID_BOSS_FIGHT) c.scale(0.95f, 0.95f, (fightL + cardR) * 0.5f, (btnT + btnB) * 0.5f);
+                SpriteBank.drawNineSlice(c, p, crimBtn, fightL, btnT, cardR - fightL, btnB - btnT, 44);
+                UiPrimitives.drawOutlinedText(c, p, "FIGHT BOSS >>", (fightL + cardR) * 0.5f, (btnT + btnB) * 0.5f + h * 0.012f, h * 0.032f, 0xFFFFFFFF, 0xFF080E18, 4.5f, Paint.Align.CENTER);
+                c.restore();
+            } else {
+                drawChunkyButton(c, p, tmp, fightL, btnT, cardR, btnB, 0xFFDC2626, 0xFF7F1D1D, "FIGHT BOSS >>", h * 0.032f, 0xFFFFFFFF, pressedBtnId == ID_BOSS_FIGHT);
+            }
         } else {
             UiPrimitives.drawOutlinedText(c, p, "SEALED BOSS", cardL + pad, cardT + h * 0.14f,
                 h * 0.056f, 0xFF94A3B8, 0xFF080E18, 5f, Paint.Align.LEFT);
@@ -412,7 +428,7 @@ public final class BossSelectorRenderer {
         UiPrimitives.drawOutlinedText(c, p, "PREPARE FOR MAHORAGA", w * 0.50f, h * 0.028f + hdrH * 0.68f,
             h * 0.031f, 0xFFFACC15, 0xFF080E18, 4f, Paint.Align.CENTER);
         drawChunkyPlate(c, p, tmp, w * 0.36f, h * 0.106f, w * 0.64f, h * 0.146f, 0xCC7F1D1D, 0xFFEF4444, 2f);
-        UiPrimitives.drawOutlinedText(c, p, "DIVINE GENERAL • 3 PHASES • 260 HP", w * 0.50f, h * 0.134f,
+        UiPrimitives.drawOutlinedText(c, p, "DIVINE GENERAL • 3 PHASES • 220 HP", w * 0.50f, h * 0.134f,
             h * 0.019f, 0xFFFEE2E2, 0xFF080E18, 2.5f, Paint.Align.CENTER);
 
         // 5. Left Side: High-Contrast WEAPON / HAT / COLOR Selector Buttons

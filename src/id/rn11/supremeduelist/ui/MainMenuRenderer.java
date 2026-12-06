@@ -264,7 +264,7 @@ public final class MainMenuRenderer {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.6f); p.setColor(UiTheme.BADGE_BORDER);
         c.drawCircle(gearCx, gearCy, gearR * 1.15f, p);
         c.rotate(animTime * 16f, gearCx, gearCy);
-        UiPrimitives.drawGearIcon(c, p, gearCx, gearCy, gearR * 0.78f);
+        if (!SpriteBank.drawUiIcon(c, p, SpriteBank.ICON_SETTINGS, gearCx, gearCy, gearR * 1.48f)) UiPrimitives.drawGearIcon(c, p, gearCx, gearCy, gearR * 0.78f);
         c.restore();
 
         float wbR = gearCx - gearR * 1.55f;
@@ -293,7 +293,18 @@ public final class MainMenuRenderer {
             h * 0.027f, UiTheme.ACCENT_GOLD, UiTheme.INK_DARK, 3.5f, Paint.Align.CENTER);
 
         // 3. Center Dojo Showcase: Glossy Cel-Shaded Clashing Duelists (Cyan Crown vs Golden Wheel Rival!)
-        drawClashingHeroDuelists(c, p, path, w, h, animTime);
+        Bitmap heroClash = SpriteBank.getHeroClash();
+        if (heroClash != null && !heroClash.isRecycled() && heroClash.getWidth() > 0) {
+            float hcH = h * 0.395f;
+            float hcW = hcH * ((float) heroClash.getWidth() / heroClash.getHeight());
+            if (hcW > w * 0.78f) { hcW = w * 0.78f; hcH = hcW * ((float) heroClash.getHeight() / heroClash.getWidth()); }
+            float breath = (float) Math.sin(animTime * 2.5f) * h * 0.008f;
+            float hcCy = h * 0.445f + breath;
+            S_DST.set(w * 0.5f - hcW * 0.5f, hcCy - hcH * 0.5f, w * 0.5f + hcW * 0.5f, hcCy + hcH * 0.5f);
+            p.setFilterBitmap(true); p.setAlpha(255); c.drawBitmap(heroClash, null, S_DST, p);
+        } else {
+            drawClashingHeroDuelists(c, p, path, w, h, animTime);
+        }
 
         // 4. Bottom Arcade Dock — Row 1: [1P DUEL / 2P / 3P / 4P] Tray (Left) + HERO [BOSS] Button (Right)
         float dockL = w * 0.10f, dockR = w * 0.90f;

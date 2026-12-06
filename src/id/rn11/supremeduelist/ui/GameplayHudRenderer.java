@@ -70,95 +70,64 @@ public final class GameplayHudRenderer {
             drawJoysticks(c, p, path, tmp, w, h, animTime, world, settings, joyPid, joyBaseX, joyBaseY, joyKnobX, joyKnobY);
         }
 
-        // 4b. Sculpted 3-Segment Boss HP Bar + Phase Transition Banner (MODE_BOSS_FIGHT — 220 HP Rebalanced)
+        // 4b. Wave 2 Soulsborne Bottom-Center Boss HP + White Lag Bar + Posture Bar + 0.90s Slash Banner
         if (world.gameMode == GameWorld.MODE_BOSS_FIGHT && world.fighters[1].active) {
             Fighter boss = world.fighters[1];
-            float plateL = Math.max(w * 0.365f, leftSafeX + w * 0.245f);
-            float plateR = Math.min(w * 0.785f, rightSafeX - w * 0.015f);
-            float plateT = topY, plateB = topY + btnSz * 1.02f;
-            float plateH = plateB - plateT;
-
-            // Sculpted obsidian-and-gold boss HUD plaque (zero overlap with left player HUD!)
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xE80D111C);
-            tmp.set(plateL, plateT, plateR, plateB);
-            c.drawRoundRect(tmp, 14f, 14f, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3.2f);
-            p.setColor(0xFFF59E0B);
-            c.drawRoundRect(tmp, 14f, 14f, p);
-
-            // Mini spinning Dharma Wheel badge on left of Boss Bar
-            float wheelCx = plateL + plateH * 0.52f;
-            float wheelCy = plateT + plateH * 0.50f;
-            SpriteBank.drawDharmaWheel(c, p, wheelCx, wheelCy, plateH * 0.72f, boss.mahoragaWheelDeg, boss.mahoragaAdaptCharge);
-
-            float barL = plateL + plateH * 1.02f;
-            float barR = plateR - 14f;
-            float barW = barR - barL;
-            float barH = plateH * 0.30f;
-            float barT = plateT + plateH * 0.48f;
-
+            Fighter p1 = world.fighters[0];
+            if (p1.active && p1.alive && p1.maxHp > 1f && (p1.hp / p1.maxHp) < 0.25f) {
+                int vigA = (int) (42f + 26f * Math.sin(animTime * 8f));
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.min(w, h) * 0.045f);
+                p.setColor((vigA << 24) | 0xDC2626); c.drawRect(0f, 0f, w, h, p);
+            }
+            float plateW = w * 0.58f, plateL = (w - plateW) * 0.5f, plateR = plateL + plateW;
+            float plateH = h * 0.112f, plateB = h * 0.972f, plateT = plateB - plateH;
+            android.graphics.Bitmap obsPanel = SpriteBank.getPanelObsidianGold();
+            if (!SpriteBank.drawNineSlice(c, p, obsPanel, plateL, plateT, plateW, plateH, 36)) {
+                p.setStyle(Paint.Style.FILL); p.setColor(0xEA090D16);
+                tmp.set(plateL, plateT, plateR, plateB); c.drawRoundRect(tmp, 12f, 12f, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.8f); p.setColor(0xFFF59E0B);
+                c.drawRoundRect(tmp, 12f, 12f, p);
+            }
+            SpriteBank.drawDharmaWheel(c, p, plateL + plateH * 0.52f, plateT + plateH * 0.50f, plateH * 0.72f, boss.mahoragaWheelDeg, boss.mahoragaAdaptCharge);
+            float barL = plateL + plateH * 1.02f, barR = plateR - 16f, barW = barR - barL;
+            float barH = plateH * 0.27f, barT = plateT + plateH * 0.42f;
             float totalHpLeft = Math.max(0f, boss.hp) + (world.bossPhase == 1 ? 150f : (world.bossPhase == 2 ? 75f : 0f));
-            String phaseTitle = (world.bossPhase == 1) ? "MAHORAGA • P1 AWAKENING"
-                              : (world.bossPhase == 2 ? "MAHORAGA • P2 ADAPTATION" : "MAHORAGA • P3 DIVINE GENERAL");
-            UiPrimitives.drawOutlinedText(c, p, phaseTitle, barL, plateT + plateH * 0.36f,
-                h * 0.019f, 0xFFFACC15, 0xFF080E18, 3f, Paint.Align.LEFT);
-            UiPrimitives.drawOutlinedText(c, p, ((int) Math.ceil(totalHpLeft)) + " / 220 HP", barR, plateT + plateH * 0.36f,
-                h * 0.019f, 0xFFFFFFFF, 0xFF080E18, 3f, Paint.Align.RIGHT);
-
-            // Outer dark well
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF0A0F1A);
-            tmp.set(barL, barT, barR, barT + barH);
-            c.drawRoundRect(tmp, 7f, 7f, p);
-
-            // 3 segments (P3 left 75/220, P2 mid 75/220, P1 right 70/220)
+            float lagHpLeft = (hudLagHp != null && hudLagHp.length > 1 && Float.isFinite(hudLagHp[1])) ? hudLagHp[1] : totalHpLeft;
+            String stSuffix = (boss.bossStateName != null && boss.bossStateName.length() > 0) ? (" [" + boss.bossStateName + "]") : "";
+            UiPrimitives.drawOutlinedText(c, p, "MAHORAGA • P" + world.bossPhase + stSuffix, barL, plateT + plateH * 0.31f, h * 0.020f, 0xFFFEF08A, 0xFF080E18, 3f, Paint.Align.LEFT);
+            UiPrimitives.drawOutlinedText(c, p, ((int) Math.ceil(totalHpLeft)) + " / 220 HP", barR, plateT + plateH * 0.31f, h * 0.020f, 0xFFFFFFFF, 0xFF080E18, 3f, Paint.Align.RIGHT);
+            p.setStyle(Paint.Style.FILL); p.setColor(0xFF090D16);
+            tmp.set(barL, barT, barR, barT + barH); c.drawRoundRect(tmp, 6f, 6f, p);
             float frac = Math.max(0f, Math.min(1f, totalHpLeft / 220f));
-            int fillCol = (world.bossPhase == 3) ? 0xFFEF4444 : (world.bossPhase == 2 ? 0xFFF59E0B : 0xFFF43F5E);
+            float lagFrac = Math.max(frac, Math.min(1f, lagHpLeft / 220f));
+            if (lagFrac > frac + 0.004f) {
+                p.setColor(0xFFFFFFFF); tmp.set(barL + 2f, barT + 2f, barL + 2f + (barW - 4f) * lagFrac, barT + barH - 2f); c.drawRoundRect(tmp, 4f, 4f, p);
+            }
             if (frac > 0.002f) {
-                p.setColor(fillCol);
-                tmp.set(barL + 2.5f, barT + 2.5f, barL + 2.5f + (barW - 5f) * frac, barT + barH - 2.5f);
-                c.drawRoundRect(tmp, 5f, 5f, p);
-                p.setColor(0x38FFFFFF);
-                tmp.set(barL + 4f, barT + 3.5f, barL + 2.5f + (barW - 5f) * frac - 2f, barT + barH * 0.46f);
-                if (tmp.right > tmp.left) c.drawRoundRect(tmp, 4f, 4f, p);
+                p.setColor((world.bossPhase == 3) ? 0xFFDC2626 : (world.bossPhase == 2 ? 0xFFEA580C : 0xFFE11D48));
+                tmp.set(barL + 2f, barT + 2f, barL + 2f + (barW - 4f) * frac, barT + barH - 2f); c.drawRoundRect(tmp, 4f, 4f, p);
             }
-
-            // Golden Phase Notches at 75/220 and 150/220
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3f);
-            p.setColor(0xFFFACC15);
-            float d1 = barL + barW * (75f / 220f);
-            float d2 = barL + barW * (150f / 220f);
-            c.drawLine(d1, barT - 1f, d1, barT + barH + 1f, p);
-            c.drawLine(d2, barT - 1f, d2, barT + barH + 1f, p);
-            p.setColor(0xFF080E18);
-            p.setStrokeWidth(2.6f);
-            tmp.set(barL, barT, barR, barT + barH);
-            c.drawRoundRect(tmp, 7f, 7f, p);
-
-            // Micro Dharma Adaptation Charge bar under Boss HP bar
-            float adT = barT + barH + 4f, adH = Math.max(4f, plateH * 0.08f);
-            float adFrac = Math.max(0f, Math.min(1f, boss.mahoragaAdaptCharge));
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF1E293B);
-            tmp.set(barL, adT, barR, adT + adH);
-            c.drawRoundRect(tmp, adH * 0.5f, adH * 0.5f, p);
-            if (adFrac > 0.01f) {
-                p.setColor(0xFFFACC15);
-                tmp.set(barL, adT, barL + barW * adFrac, adT + adH);
-                c.drawRoundRect(tmp, adH * 0.5f, adH * 0.5f, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.6f); p.setColor(0xFFFDE047);
+            float d1 = barL + barW * (75f / 220f), d2 = barL + barW * (150f / 220f);
+            c.drawLine(d1, barT, d1, barT + barH, p); c.drawLine(d2, barT, d2, barT + barH, p);
+            float posT = barT + barH + 5f, posH = Math.max(5f, plateH * 0.13f);
+            float posFrac = Math.max(0f, Math.min(1f, boss.bossPosture / Math.max(1f, boss.bossMaxPosture)));
+            p.setStyle(Paint.Style.FILL); p.setColor(0xFF1E293B);
+            tmp.set(barL, posT, barR, posT + posH); c.drawRoundRect(tmp, posH * 0.5f, posH * 0.5f, p);
+            if (posFrac > 0.01f) {
+                p.setColor(boss.bossStaggered ? 0xFFEF4444 : 0xFFF59E0B);
+                tmp.set(barL, posT, barL + barW * posFrac, posT + posH); c.drawRoundRect(tmp, posH * 0.5f, posH * 0.5f, p);
             }
-
-            // Cinematic Intro / Phase Transition Banner
             if (world.bossPhaseBannerTimer > 0f && world.bossPhaseBannerText != null && world.bossPhaseBannerText.length() > 0) {
-                float alphaF = Math.min(1f, world.bossPhaseBannerTimer * 2.2f);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(((int) (alphaF * 185f) << 24) | 0x0A050E);
-                c.drawRect(0f, h * 0.36f, w, h * 0.52f, p);
-                UiPrimitives.drawOutlinedText(c, p, world.bossPhaseBannerText, w * 0.5f, h * 0.46f,
-                    h * 0.056f, 0xFFFACC15, 0xFF080E18, 6f, Paint.Align.CENTER);
+                float alphaF = Math.min(1f, world.bossPhaseBannerTimer * 2.5f);
+                c.save(); c.translate(w * 0.5f, h * 0.44f); c.rotate(-6.5f);
+                p.setStyle(Paint.Style.FILL); p.setColor(((int) (alphaF * 220f) << 24) | 0x991B1B);
+                c.drawRect(-w * 0.7f, -h * 0.075f, w * 0.7f, h * 0.075f, p);
+                p.setColor(((int) (alphaF * 255f) << 24) | 0xF59E0B);
+                c.drawRect(-w * 0.7f, -h * 0.080f, w * 0.7f, -h * 0.070f, p);
+                c.drawRect(-w * 0.7f,  h * 0.070f, w * 0.7f,  h * 0.080f, p);
+                UiPrimitives.drawOutlinedText(c, p, world.bossPhaseBannerText, 0f, h * 0.022f, h * 0.056f, 0xFFFEF08A, 0xFF080E18, 6f, Paint.Align.CENTER);
+                c.restore();
             }
         }
 
@@ -215,7 +184,7 @@ public final class GameplayHudRenderer {
         UiPrimitives.drawCornerIconButton(c, p, tmp, pL, topY, pR, pB,
             elevated ? UiTheme.HUD_CORNER_BG_ACTIVE : UiTheme.HUD_CORNER_BG, 0xFFFFFFFF,
             pressedBtnId == ID_PAUSE ? 0.90f : 1f);
-        UiPrimitives.drawPausePlayIcon(c, p, path, tmp, (pL + pR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.56f, paused);
+        if (paused || !SpriteBank.drawUiIcon(c, p, SpriteBank.ICON_PAUSE, (pL + pR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.66f)) UiPrimitives.drawPausePlayIcon(c, p, path, tmp, (pL + pR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.56f, paused);
 
         // Top-Right: Loadout + Home
         float hR = w - padR, hL = hR - btnSz;
@@ -226,7 +195,7 @@ public final class GameplayHudRenderer {
         UiPrimitives.drawCornerIconButton(c, p, tmp, lL, topY, lR, pB,
             elevated ? UiTheme.HUD_CORNER_LOADOUT : UiTheme.HUD_CORNER_BG, bCol,
             pressedBtnId == ID_LOADOUT ? 0.90f : 1f);
-        UiPrimitives.drawSwordStackIcon(c, p, path, (lL + lR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.54f, 2);
+        if (!SpriteBank.drawUiIcon(c, p, SpriteBank.ICON_LOADOUT, (lL + lR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.68f)) UiPrimitives.drawSwordStackIcon(c, p, path, (lL + lR) * 0.5f, (topY + pB) * 0.5f, btnSz * 0.54f, 2);
 
         sink.add(ID_BACK, hL - 5f, topY - 6f, hR + 5f, pB + 6f);
         UiPrimitives.drawCornerIconButton(c, p, tmp, hL, topY, hR, pB,
@@ -584,6 +553,13 @@ public final class GameplayHudRenderer {
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3f); p.setColor(0xFFFFFFFF);
             tmp.set(barL, barT, barL + barW, barT + barH);
             c.drawRoundRect(tmp, 10f, 10f, p);
+            if (i == 0 && !f.isCpu) {
+                float shT = barT + barH + 3f, shH = Math.max(3.5f, h * 0.007f);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xAA090D16);
+                tmp.set(barL, shT, barL + barW, shT + shH); c.drawRoundRect(tmp, shH * 0.5f, shH * 0.5f, p);
+                float shFrac = Math.max(0f, Math.min(1f, f.shieldEnergy));
+                if (shFrac > 0.01f) { p.setColor(0xFF38BDF8); tmp.set(barL, shT, barL + barW * shFrac, shT + shH); c.drawRoundRect(tmp, shH * 0.5f, shH * 0.5f, p); }
+            }
 
             // Fighter name + HP/maxHP + win pips
             String nm = CharacterDef.get(f.charId).name;

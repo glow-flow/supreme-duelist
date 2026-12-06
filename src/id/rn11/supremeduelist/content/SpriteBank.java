@@ -148,6 +148,46 @@ public final class SpriteBank {
     private static final Bitmap[] modeBadges = new Bitmap[6];
     private static final boolean[] modeBadgeTried = new boolean[6];
 
+    public static final int BOSS_ANIM_IDLE  = 0;
+    public static final int BOSS_ANIM_WALK  = 1;
+    public static final int BOSS_ANIM_CLEAVE = 2;
+    public static final int BOSS_ANIM_SLAM  = 3;
+    public static final int BOSS_ANIM_LUNGE = 4;
+    public static final int BOSS_ANIM_ADAPT_STAGGER = 5;
+    private static final String[] BOSS_ANIM_FILES = {
+        "boss/mahoraga_anim_idle_4f.webp",
+        "boss/mahoraga_anim_walk_6f.webp",
+        "boss/mahoraga_anim_cleave_6f.webp",
+        "boss/mahoraga_anim_slam_4f.webp",
+        "boss/mahoraga_anim_lunge_4f.webp",
+        "boss/mahoraga_anim_adapt_stagger_4f.webp"
+    };
+    private static final int[] BOSS_ANIM_FRAMES = { 4, 6, 6, 4, 4, 4 };
+    private static final Bitmap[] bossAnims = new Bitmap[6];
+    private static final boolean[] bossAnimTried = new boolean[6];
+
+    public static final int ICON_SETTINGS = 0;
+    public static final int ICON_PAUSE    = 1;
+    public static final int ICON_LOADOUT  = 2;
+    public static final int ICON_HOME     = 3;
+    public static final int ICON_VICTORY  = 4;
+    public static final int ICON_DEFEAT   = 5;
+    private static final String[] UI_ICON_FILES = {
+        "ui/icon_settings_gear.webp",
+        "ui/icon_pause.webp",
+        "ui/icon_loadout_swords.webp",
+        "ui/icon_home.webp",
+        "ui/icon_victory_crown.webp",
+        "ui/icon_defeat_skull.webp"
+    };
+    private static final Bitmap[] uiIcons = new Bitmap[6];
+    private static final boolean[] uiIconTried = new boolean[6];
+
+    private static Bitmap bmpBossTelegraphRing, bmpBossShockwave4f, bmpBossFootstepDust4f;
+    private static boolean bossRingTried, bossShockTried, bossDustTried;
+    private static Bitmap bmpHeroClash, bmpPanelObsidianGold, bmpBtnCrimsonSculpt;
+    private static boolean heroClashTried, panelObsTried, btnCrimTried;
+
     // Pre-allocated scratch rects (single render thread, zero per-frame GC!)
     private static final Rect sSrc = new Rect();
     private static final RectF sDst = new RectF();
@@ -220,6 +260,7 @@ public final class SpriteBank {
         bmpVersusSetupBg = null; vsBgTried = false;
         bmpBattleModeBadge = null; battleBadgeTried = false;
         for (int i = 0; i < modeBadges.length; i++) { modeBadges[i] = null; modeBadgeTried[i] = false; }
+        bmpHeroClash = null; heroClashTried = false;
     }
 
     /** Frees Menu UI bitmaps + all unequipped weapon/helmet bitmaps when entering a match (60-90fps low RAM). */
@@ -667,5 +708,121 @@ public final class SpriteBank {
             bmpBattleModeBadge = decodeAsset("ui/badge_battle_mode.webp", Bitmap.Config.ARGB_8888, 1);
         }
         return bmpBattleModeBadge;
+    }
+
+    public static synchronized Bitmap getBossAnimSheet(int animId) {
+        if (am == null || animId < 0 || animId >= bossAnims.length) return null;
+        if (!bossAnimTried[animId]) {
+            bossAnimTried[animId] = true;
+            bossAnims[animId] = decodeAsset(BOSS_ANIM_FILES[animId], Bitmap.Config.ARGB_8888, 1);
+        }
+        return bossAnims[animId];
+    }
+
+    public static int getBossAnimFrameCount(int animId) {
+        if (animId < 0 || animId >= BOSS_ANIM_FRAMES.length) return 4;
+        return BOSS_ANIM_FRAMES[animId];
+    }
+
+    public static boolean drawBossAnimFrame(Canvas c, Paint p, int animId, int frameIdx,
+                                            float footX, float footY, float drawSize, float facing) {
+        Bitmap bmp = getBossAnimSheet(animId);
+        if (bmp == null || bmp.isRecycled()) return false;
+        int count = getBossAnimFrameCount(animId);
+        int f = ((frameIdx % count) + count) % count;
+        int cell = bmp.getHeight();
+        sSrc.set(f * cell, 0, (f + 1) * cell, cell);
+        float footRatio = 232f / 256f;
+        c.save();
+        c.translate(footX, footY);
+        if (facing < 0f) c.scale(-1f, 1f);
+        sDst.set(-drawSize * 0.5f, -drawSize * footRatio, drawSize * 0.5f, drawSize * (1f - footRatio));
+        p.setFilterBitmap(true);
+        c.drawBitmap(bmp, sSrc, sDst, p);
+        c.restore();
+        return true;
+    }
+
+    public static synchronized Bitmap getBossTelegraphRing() {
+        if (am == null) return null;
+        if (!bossRingTried) { bossRingTried = true; bmpBossTelegraphRing = decodeAsset("vfx/vfx_boss_telegraph_ring.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpBossTelegraphRing;
+    }
+
+    public static synchronized Bitmap getBossShockwave4f() {
+        if (am == null) return null;
+        if (!bossShockTried) { bossShockTried = true; bmpBossShockwave4f = decodeAsset("vfx/vfx_boss_shockwave_4f.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpBossShockwave4f;
+    }
+
+    public static synchronized Bitmap getBossFootstepDust4f() {
+        if (am == null) return null;
+        if (!bossDustTried) { bossDustTried = true; bmpBossFootstepDust4f = decodeAsset("vfx/vfx_boss_footstep_dust_4f.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpBossFootstepDust4f;
+    }
+
+    public static void drawBossShockwaveFrame(Canvas c, Paint p, int frameIdx, float footX, float footY, float size, int alpha) {
+        Bitmap bmp = getBossShockwave4f();
+        if (bmp == null || bmp.isRecycled()) return;
+        int f = Math.max(0, Math.min(3, frameIdx));
+        int cell = bmp.getHeight();
+        sSrc.set(f * cell, 0, (f + 1) * cell, cell);
+        float oy = size * (232f / 256f);
+        sDst.set(footX - size * 0.5f, footY - oy, footX + size * 0.5f, footY + (size - oy));
+        p.setFilterBitmap(true); p.setAlpha(Math.max(0, Math.min(255, alpha)));
+        c.drawBitmap(bmp, sSrc, sDst, p); p.setAlpha(255);
+    }
+
+    public static synchronized Bitmap getHeroClash() {
+        if (am == null) return null;
+        if (!heroClashTried) { heroClashTried = true; bmpHeroClash = decodeAsset("ui/ui_main_hero_clash.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpHeroClash;
+    }
+
+    public static synchronized Bitmap getPanelObsidianGold() {
+        if (am == null) return null;
+        if (!panelObsTried) { panelObsTried = true; bmpPanelObsidianGold = decodeAsset("ui/ui_panel_obsidian_gold.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpPanelObsidianGold;
+    }
+
+    public static synchronized Bitmap getBtnCrimsonSculpt() {
+        if (am == null) return null;
+        if (!btnCrimTried) { btnCrimTried = true; bmpBtnCrimsonSculpt = decodeAsset("ui/ui_btn_crimson_sculpt.webp", Bitmap.Config.ARGB_8888, 1); }
+        return bmpBtnCrimsonSculpt;
+    }
+
+    public static synchronized Bitmap getUiIcon(int iconId) {
+        if (am == null || iconId < 0 || iconId >= uiIcons.length) return null;
+        if (!uiIconTried[iconId]) { uiIconTried[iconId] = true; uiIcons[iconId] = decodeAsset(UI_ICON_FILES[iconId], Bitmap.Config.ARGB_8888, 1); }
+        return uiIcons[iconId];
+    }
+
+    public static boolean drawUiIcon(Canvas c, Paint p, int iconId, float cx, float cy, float size) {
+        Bitmap bmp = getUiIcon(iconId);
+        if (bmp == null || bmp.isRecycled()) return false;
+        sDst.set(cx - size * 0.5f, cy - size * 0.5f, cx + size * 0.5f, cy + size * 0.5f);
+        p.setFilterBitmap(true); p.setAlpha(255);
+        c.drawBitmap(bmp, null, sDst, p);
+        return true;
+    }
+
+    public static boolean drawNineSlice(Canvas c, Paint p, Bitmap bmp, float x, float y, float w, float h, int borderPx) {
+        if (bmp == null || bmp.isRecycled() || w <= 2f || h <= 2f) return false;
+        int bw = bmp.getWidth(), bh = bmp.getHeight();
+        int b = Math.min(borderPx, Math.min(bw / 3, bh / 3));
+        float db = Math.min((float) b * 0.65f, Math.min(w * 0.3f, h * 0.3f));
+        p.setFilterBitmap(true); p.setAlpha(255);
+        int[] sx = { 0, b, bw - b, bw };
+        int[] sy = { 0, b, bh - b, bh };
+        float[] dx = { x, x + db, x + w - db, x + w };
+        float[] dy = { y, y + db, y + h - db, y + h };
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                sSrc.set(sx[col], sy[row], sx[col + 1], sy[row + 1]);
+                sDst.set(dx[col], dy[row], dx[col + 1], dy[row + 1]);
+                c.drawBitmap(bmp, sSrc, sDst, p);
+            }
+        }
+        return true;
     }
 }

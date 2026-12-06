@@ -186,7 +186,11 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
 
     private void syncHudLagHp() {
         for (int i = 0; i < 4; i++) {
-            hudLagHp[i] = Math.max(0f, world.fighters[i].hp);
+            if (world.gameMode == GameWorld.MODE_BOSS_FIGHT && i == 1) {
+                hudLagHp[i] = Math.max(0f, world.fighters[i].hp) + (world.bossPhase == 1 ? 150f : (world.bossPhase == 2 ? 75f : 0f));
+            } else {
+                hudLagHp[i] = Math.max(0f, world.fighters[i].hp);
+            }
         }
     }
 
@@ -414,7 +418,10 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
                     }
                     for (int i = 0; i < 4; i++) {
                         Fighter f = world.fighters[i];
-                        float target = Float.isFinite(f.hp) ? Math.max(0f, f.hp) : 0f;
+                        float baseTarget = Float.isFinite(f.hp) ? Math.max(0f, f.hp) : 0f;
+                        float target = (world.gameMode == GameWorld.MODE_BOSS_FIGHT && i == 1)
+                            ? (baseTarget + (world.bossPhase == 1 ? 150f : (world.bossPhase == 2 ? 75f : 0f)))
+                            : baseTarget;
                         if (target >= hudLagHp[i]) hudLagHp[i] = target;
                         else hudLagHp[i] = Math.max(target, hudLagHp[i] - Math.max(22f, (hudLagHp[i] - target) * 4.5f) * frameDt);
                     }
@@ -1048,6 +1055,11 @@ public final class GameView extends SurfaceView implements SurfaceHolder.Callbac
             paused = false;
             physicsAcc = 0f;
             selectedMode = GameWorld.MODE_BOSS_FIGHT;
+            world.activePlayerCount = 2;
+            world.team2v2 = false;
+            world.fighters[0].isCpu = false;
+            world.fighters[1].isCpu = true;
+            world.fighters[1].aiLevel = Settings.AI_MAHORAGA;
             world.startMatch(GameWorld.MODE_BOSS_FIGHT);
             syncHudLagHp();
             switchScreen(SCR_PLAY);
